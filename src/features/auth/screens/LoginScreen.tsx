@@ -1,0 +1,257 @@
+import { useState } from 'react';
+import {
+  Alert as NativeAlert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { ArrowRight } from 'lucide-react-native';
+import {
+  Alert,
+  Button,
+  Form,
+  Screen,
+  TextField,
+  colors,
+  spacing,
+} from '../../../components';
+import { useEmailLogin } from '../hooks/useEmailLogin';
+import { useGoogleLogin } from '../hooks/useGoogleLogin';
+import { useTranslation } from '../../../core/i18n/I18nProvider';
+
+export interface LoginScreenProps {
+  onAuthenticated?: () => void | Promise<void>;
+  onForgotPassword?: () => void;
+  onRegister?: () => void;
+}
+
+export function LoginScreen({
+  onAuthenticated,
+  onForgotPassword,
+  onRegister,
+}: LoginScreenProps) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const { t } = useTranslation();
+  const { login, loading, error } = useEmailLogin();
+  const {
+    signInWithGoogle,
+    loading: googleLoading,
+    error: googleError,
+  } = useGoogleLogin();
+  const isLoading = loading || googleLoading;
+
+  const handleLogin = async () => {
+    const tokens = await login(email, password);
+    if (tokens) onAuthenticated?.();
+  };
+
+  const handleGoogleLogin = async () => {
+    const tokens = await signInWithGoogle();
+    if (tokens) onAuthenticated?.();
+  };
+
+  return (
+    <Screen style={styles.screen}>
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.keyboard}
+      >
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <View>
+            <Text style={styles.title}>{t('Đăng nhập')}</Text>
+
+            <Form style={styles.form}>
+              <TextField
+                autoCapitalize="none"
+                autoComplete="email"
+                editable={!isLoading}
+                keyboardType="email-address"
+                label={t('Email')}
+                returnKeyType="next"
+                textContentType="emailAddress"
+                value={email}
+                onChangeText={setEmail}
+              />
+              <TextField
+                autoCapitalize="none"
+                autoComplete="password"
+                editable={!isLoading}
+                label={t('Mật khẩu')}
+                returnKeyType="go"
+                secureTextEntry
+                textContentType="password"
+                value={password}
+                onChangeText={setPassword}
+                onSubmitEditing={handleLogin}
+              />
+            </Form>
+
+            <Pressable
+              accessibilityRole="button"
+              onPress={
+                onForgotPassword ??
+                (() =>
+                  NativeAlert.alert(
+                    t('Quên mật khẩu'),
+                    t('Quy trình đặt lại mật khẩu sẽ được triển khai tiếp.'),
+                  ))
+              }
+              style={styles.forgotButton}
+            >
+              <Text style={styles.forgotText}>{t('Quên mật khẩu?')}</Text>
+            </Pressable>
+
+            {error ? (
+              <Alert
+                accessibilityLabel={t('Lỗi đăng nhập')}
+                message={error}
+                style={styles.error}
+                tone="error"
+              />
+            ) : null}
+
+            <Button
+              accessibilityLabel={t('Đăng nhập')}
+              disabled={isLoading}
+              fullWidth
+              loading={loading}
+              onPress={handleLogin}
+              size="large"
+            >
+              {t('Đăng nhập')}
+            </Button>
+
+            <View style={styles.separator}>
+              <View style={styles.separatorLine} />
+              <Text style={styles.separatorText}>
+                {t('Đăng nhập nhanh với')}
+              </Text>
+              <View style={styles.separatorLine} />
+            </View>
+
+            <Button
+              accessibilityLabel={t('Tiếp tục với Google')}
+              disabled={isLoading}
+              fullWidth
+              loading={googleLoading}
+              onPress={handleGoogleLogin}
+              size="large"
+              variant="outline"
+            >
+              Google
+            </Button>
+            {googleError ? (
+              <Alert
+                accessibilityLabel={t('Lỗi đăng nhập Google')}
+                message={googleError}
+                style={styles.error}
+                tone="error"
+              />
+            ) : null}
+          </View>
+
+          <Pressable
+            accessibilityRole="button"
+            onPress={
+              onRegister ??
+              (() =>
+                NativeAlert.alert(
+                  t('Đăng ký'),
+                  t('Màn hình đăng ký sẽ được triển khai tiếp.'),
+                ))
+            }
+            style={styles.registerButton}
+          >
+            <View style={styles.registerText}>
+              <Text style={styles.registerCopy}>
+                {t('Bạn chưa có tài khoản? ')}
+              </Text>
+              <Text style={styles.registerLink}>{t('Đăng ký ngay')}</Text>
+              <ArrowRight size={16} color={colors.primary} strokeWidth={2.5} />
+            </View>
+          </Pressable>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: {
+    backgroundColor: colors.background,
+  },
+  keyboard: {
+    flex: 1,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.lg,
+    paddingTop: 56,
+    paddingBottom: spacing.lg,
+  },
+  title: {
+    marginBottom: 52,
+    color: colors.primary,
+    fontSize: 28,
+    fontWeight: '700',
+  },
+  form: {
+    gap: spacing.md,
+  },
+  forgotButton: {
+    alignSelf: 'flex-end',
+    paddingVertical: spacing.md,
+  },
+  forgotText: {
+    color: colors.mutedText,
+    fontSize: 14,
+  },
+  error: {
+    marginBottom: spacing.md,
+  },
+  separator: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.lg,
+    marginBottom: spacing.md,
+  },
+  separatorLine: {
+    height: StyleSheet.hairlineWidth,
+    flex: 1,
+    backgroundColor: colors.border,
+  },
+  separatorText: {
+    color: colors.mutedText,
+    fontSize: 13,
+  },
+  registerButton: {
+    alignItems: 'center',
+    paddingVertical: spacing.md,
+  },
+  registerText: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: 3,
+  },
+  registerCopy: {
+    color: colors.mutedText,
+    fontSize: 14,
+  },
+  registerLink: {
+    color: colors.primary,
+    fontWeight: '700',
+  },
+});
