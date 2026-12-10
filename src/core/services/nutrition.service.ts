@@ -14,6 +14,10 @@ export interface MealItemInput {
   estimated_kcal: number;
   is_allergen: boolean;
   warnings?: string[];
+  weight_g?: number | null;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
 }
 
 export interface CreateMealInput {
@@ -43,6 +47,10 @@ export interface MealItem {
   estimated_kcal?: number;
   is_allergen?: boolean;
   warnings?: string[];
+  weight_g?: number | null;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
 }
 
 export interface DiaryMeal {
@@ -51,6 +59,8 @@ export interface DiaryMeal {
   meal_kcal?: number;
   summary?: string;
   items?: MealItem[];
+  is_safe?: boolean;
+  logged_at?: string;
 }
 
 export type MealDiary = Partial<Record<MealType, DiaryMeal[]>>;
@@ -64,16 +74,39 @@ export interface DailyDashboard {
 }
 
 export interface WeeklyNutritionStat {
+  id?: string;
   date: string;
   total_kcal?: number;
+  total_protein_g?: number | null;
+  total_carbs_g?: number | null;
+  total_fat_g?: number | null;
 }
 
 export interface MealResponse extends DiaryMeal {
   id: string;
 }
 
+export interface UpdateMealInput extends Partial<CreateMealInput> {}
+
+export interface SuggestFoodQuery {
+  date?: string;
+  meal_type?: MealType;
+  limit?: number;
+}
+
+export interface NutritionPlanInput {
+  date_from: string;
+  date_to?: string;
+  title?: string;
+  goal_summary?: string;
+  goal_snapshot?: Record<string, unknown>;
+  items: unknown[];
+}
+
 export const nutritionService = {
   createMeal: (dto: CreateMealInput) => api.post<MealResponse>('/nutrition/meals', dto),
+  updateMeal: (id: string, dto: UpdateMealInput) =>
+    api.patch<MealResponse>(`/nutrition/meals/${encodeURIComponent(id)}`, dto),
   getDailyDashboard: (date?: string) =>
     api.get<DailyDashboard>(`/nutrition/daily${date ? `?date=${encodeURIComponent(date)}` : ''}`),
   searchHistory: (query: HistoryQuery) => {
@@ -85,7 +118,62 @@ export const nutritionService = {
     const queryString = params.toString();
     return api.get<DiaryMeal[]>(`/nutrition/history${queryString ? `?${queryString}` : ''}`);
   },
+  suggest: (query: SuggestFoodQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.date) params.set('date', query.date);
+    if (query.meal_type) params.set('meal_type', query.meal_type);
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    const suffix = params.toString();
+    return api.get<Record<string, unknown>[]>(`/nutrition/suggest${suffix ? `?${suffix}` : ''}`);
+  },
+  discover: (query: SuggestFoodQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.date) params.set('date', query.date);
+    if (query.meal_type) params.set('meal_type', query.meal_type);
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    const suffix = params.toString();
+    return api.get<Record<string, unknown>[]>(`/nutrition/discover${suffix ? `?${suffix}` : ''}`);
+  },
   deleteMeal: (id: string) => api.delete<{ message: string }>(`/nutrition/meals/${id}`),
   getWeeklyStats: () => api.get<WeeklyNutritionStat[]>('/nutrition/stats/weekly'),
   getMacroTargets: () => api.get<MacroTargets>('/nutrition/targets'),
+  createPlan: (dto: NutritionPlanInput) => api.post<Record<string, unknown>>('/nutrition/plans', dto),
+  listPlans: (query?: { status?: string; is_template?: boolean }) => {
+    const params = new URLSearchParams();
+    if (query?.status) params.set('status', query.status);
+    if (query?.is_template !== undefined) params.set('is_template', String(query.is_template));
+    const suffix = params.toString();
+    return api.get<Record<string, unknown>[]>(`/nutrition/plans${suffix ? `?${suffix}` : ''}`);
+  },
+  getPlan: (id: string) => api.get<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}`),
+  updatePlan: (id: string, dto: Record<string, unknown>) =>
+    api.patch<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}`, dto),
+  getPlanTemplates: (query?: { sort?: 'hot' | 'new'; limit?: number; offset?: number }) => {
+    const params = new URLSearchParams();
+    if (query?.sort) params.set('sort', query.sort);
+    if (query?.limit !== undefined) params.set('limit', String(query.limit));
+    if (query?.offset !== undefined) params.set('offset', String(query.offset));
+    const suffix = params.toString();
+    return api.get<Record<string, unknown>[]>(`/nutrition/plans/templates${suffix ? `?${suffix}` : ''}`);
+  },
+  clonePlanTemplate: (id: string, dto: { start_date: string }) =>
+    api.post<Record<string, unknown>>(`/nutrition/plans/templates/${encodeURIComponent(id)}/clone`, dto),
+  publishPlanTemplate: (id: string, dto: { title?: string; cover_emoji?: string } = {}) =>
+    api.post<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}/publish`, dto),
+  getActiveAdherence: (date?: string) =>
+    api.get<Record<string, unknown>>(`/nutrition/plans/active/adherence${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  getPlanAdherence: (id: string, date?: string) =>
+    api.get<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}/adherence${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  finishPlanMeal: (id: string, dto: { date: string; meal_index: number; skip?: boolean }) =>
+    api.post<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}/meals/finish`, dto),
+  reopenPlanMeal: (id: string, dto: { date: string; meal_index: number }) =>
+    api.post<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}/meals/reopen`, dto),
+  getPlanMealState: (id: string, date: string, mealIndex: number) =>
+    api.get<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}/meals/state?date=${encodeURIComponent(date)}&meal_index=${mealIndex}`),
+  checkInPlanMeal: (id: string, dto: { date: string; meal_index: number; item_index?: number; weight_g: number }) =>
+    api.post<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}/check-ins`, dto),
+  replanPreview: (id: string, dto: Record<string, unknown>) =>
+    api.post<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}/replan-preview`, dto),
+  replanApply: (id: string, preview_id: string) =>
+    api.post<Record<string, unknown>>(`/nutrition/plans/${encodeURIComponent(id)}/replan-apply`, { preview_id: preview_id }),
 };

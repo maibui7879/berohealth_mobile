@@ -39,8 +39,39 @@ export interface OnboardingContext {
   legal: LegalDocuments | null;
 }
 
+export interface WaterLog {
+  id?: string;
+  log_date?: string;
+  volume_ml: number;
+  beverage_type?: 'WATER' | 'SOUP' | 'MILK' | 'TEA' | 'COFFEE' | 'ALCOHOL';
+  logged_at?: string;
+}
+
 export const wellnessService = {
+  getMenuTemplates: () => api.get<Record<string, unknown>[]>('/wellness/menu-templates'),
   getOnboarding: () => api.get<OnboardingStatus>('/wellness/onboarding'),
+  getHome: (date?: string) =>
+    api.get<Record<string, unknown>>(`/wellness/home${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  getMeasurements: (query?: { start_date?: string; end_date?: string }) => {
+    const params = new URLSearchParams();
+    if (query?.start_date) params.set('from', query.start_date);
+    if (query?.end_date) params.set('to', query.end_date);
+    const suffix = params.toString();
+    return api.get<Record<string, unknown>[]>(`/wellness/measurements${suffix ? `?${suffix}` : ''}`);
+  },
+  getStats: (query?: { start_date?: string; end_date?: string }) => {
+    const params = new URLSearchParams();
+    if (query?.start_date) params.set('from', query.start_date);
+    if (query?.end_date) params.set('to', query.end_date);
+    const suffix = params.toString();
+    return api.get<Record<string, unknown>>(`/wellness/stats${suffix ? `?${suffix}` : ''}`);
+  },
+  getWaterStreak: () => api.get<Record<string, unknown>>('/wellness/water/streak'),
+  getWater: (date?: string) =>
+    api.get<WaterLog[]>(`/wellness/water${date ? `?date=${encodeURIComponent(date)}` : ''}`),
+  logWater: (dto: { volume_ml: number; beverage_type?: WaterLog['beverage_type']; date?: string }) =>
+    api.post<WaterLog>('/wellness/water', dto),
+  deleteWater: (id: string) => api.delete<{ message: string }>(`/wellness/water/${encodeURIComponent(id)}`),
   getConsent: () => api.get<ConsentStatus>('/wellness/consent'),
   getLegal: () => api.get<LegalDocuments>('/legal', false),
   acceptConsent: (version: string) =>

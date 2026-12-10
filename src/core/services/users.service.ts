@@ -1,5 +1,6 @@
 import { api } from '../api';
 import type { BmrFormula, WellnessModule } from './wellness.service';
+import type { MessageResponse } from './types';
 
 export interface UserProfile {
   full_name?: string;
@@ -43,8 +44,10 @@ export interface CurrentUser {
   allergies?: { allergen_name: string }[] | string[];
 }
 
-export interface MessageResponse {
-  message: string;
+export interface UploadFile {
+  uri: string;
+  name: string;
+  type: string;
 }
 
 export const usersService = {
@@ -58,6 +61,11 @@ export const usersService = {
     api.put<UserSettings>('/users/settings', dto),
   updateLocale: (locale: 'vi' | 'en') =>
     api.put<UserSettings>('/users/settings/locale', { locale }),
+  uploadAvatar: (file: UploadFile) => {
+    const form = new FormData();
+    form.append('file', file as unknown as Blob);
+    return api.post<CurrentUser>('/users/avatar', form);
+  },
   updateDeviceToken: (device_token: string) =>
     api.put<MessageResponse>('/users/device-token', { device_token }),
   deleteAccount: () => api.delete<MessageResponse>('/users/me'),
