@@ -42,19 +42,19 @@ export function OtpVerificationScreen({
   };
 
   return (
-    <Screen className="flex-1 bg-[#F6F9F7]">
+    <Screen className="flex-1 bg-[#F8FAF8]">
       <View className="flex-1 px-6 pt-4">
         <Pressable accessibilityRole="button" accessibilityLabel={t('Quay lại')} onPress={onBack} className="h-11 w-11 justify-center">
           <ChevronLeft color={colors.primary} size={24} />
         </Pressable>
         <Text className="mt-2 text-[28px] font-bold text-[#226B4D]">{t('Xác thực OTP')}</Text>
-        <Text className="mt-4 text-sm leading-5 text-[#64748B]">{description}</Text>
-        <Text className="mt-1 text-sm font-bold text-[#19392D]">{email}</Text>
+        <Text className="mt-4 text-sm leading-5 text-[#667085]">{description}</Text>
+        <Text className="mt-1 text-sm font-bold text-[#24312B]">{email}</Text>
 
         <Pressable onPress={() => inputRef.current?.focus()} className="relative mt-8 flex-row justify-between">
           {Array.from({ length: 6 }, (_, index) => (
-            <View key={index} className={`h-14 w-11 items-center justify-center rounded-[14px] border bg-white ${otp[index] ? 'border-[#226B4D]' : 'border-[#D8E5DC]'}`}>
-              <Text className="text-[22px] font-bold text-[#19392D]">{otp[index] ?? ''}</Text>
+            <View key={index} className={`h-14 w-11 items-center justify-center rounded-[14px] border bg-white ${otp[index] ? 'border-[#226B4D]' : 'border-[#E3E7E3]'}`}>
+              <Text className="text-[22px] font-bold text-[#24312B]">{otp[index] ?? ''}</Text>
             </View>
           ))}
           <TextInput
@@ -77,7 +77,7 @@ export function OtpVerificationScreen({
           {t('Xác nhận')}
         </Button>
         <Pressable accessibilityRole="button" disabled={seconds > 0 || loading} onPress={() => void resend()} className="items-center py-4">
-          <Text className={`text-sm ${seconds === 0 ? 'font-bold text-[#226B4D]' : 'text-[#64748B]'}`}>
+          <Text className={`text-sm ${seconds === 0 ? 'font-bold text-[#226B4D]' : 'text-[#667085]'}`}>
             {seconds > 0 ? `${t('Không nhận được mã OTP? Gửi lại')} (${seconds}s)` : t('Gửi lại mã OTP')}
           </Text>
         </Pressable>

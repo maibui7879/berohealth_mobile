@@ -1,59 +1,20 @@
 import type { PropsWithChildren } from 'react';
-import {
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewProps,
-  type ViewStyle,
-} from 'react-native';
-import { colors, radii, spacing } from './theme';
+import { View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
 export type CardPadding = 'none' | 'small' | 'medium' | 'large';
 export type CardTone = 'surface' | 'muted';
 
-export interface CardProps
-  extends PropsWithChildren<Omit<ViewProps, 'style'>> {
+export interface CardProps extends PropsWithChildren<Omit<ViewProps, 'style'>> {
   padding?: CardPadding;
   tone?: CardTone;
   style?: StyleProp<ViewStyle>;
 }
 
-const paddingStyles = {
-  none: { padding: 0 },
-  small: { padding: spacing.sm },
-  medium: { padding: spacing.md },
-  large: { padding: spacing.lg },
-} as const;
-
-export function Card({
-  children,
-  padding = 'medium',
-  tone = 'surface',
-  style,
-  ...viewProps
-}: CardProps) {
+export function Card({ children, padding = 'medium', tone = 'surface', style, className, ...viewProps }: CardProps) {
+  const paddingClass = { none: 'p-0', small: 'p-2', medium: 'p-4', large: 'p-6' }[padding];
   return (
-    <View
-      {...viewProps}
-      style={[
-        styles.base,
-        paddingStyles[padding],
-        tone === 'muted' && styles.muted,
-        style,
-      ]}>
+    <View {...viewProps} className={`${className ?? ''} rounded-[14px] border border-[#E3E7E3] ${tone === 'muted' ? 'bg-[#F8FAF8]' : 'bg-white'} ${paddingClass}`} style={style}>
       {children}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  base: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    borderWidth: 1,
-  },
-  muted: {
-    backgroundColor: colors.background,
-  },
-});

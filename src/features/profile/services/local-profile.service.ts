@@ -3,7 +3,18 @@ import type { UserProfile } from '../../../core/services';
 
 export type LocalProfile = Pick<
   UserProfile,
-  'full_name' | 'date_of_birth' | 'gender' | 'height_cm' | 'current_weight_kg'
+  | 'full_name'
+  | 'date_of_birth'
+  | 'gender'
+  | 'height_cm'
+  | 'current_weight_kg'
+  | 'goal_type'
+  | 'diet_type'
+  | 'activity_level'
+  | 'occupation'
+  | 'activity_habits'
+  | 'medical_conditions'
+  | 'blood_type'
 >;
 
 const storageKey = (userId: string) => `@berohealth/local-profile/${userId}`;

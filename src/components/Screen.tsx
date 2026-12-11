@@ -15,13 +15,14 @@ export function Screen({
   children,
   edges = ['top', 'right', 'bottom', 'left'],
   style,
+  className,
   ...viewProps
 }: ScreenProps) {
   return (
     <SafeAreaView
       {...viewProps}
       edges={edges}
-      className="flex-1 bg-[#F6F9F7]"
+      className={`${className ?? ''} flex-1 bg-[#F8FAF8]`}
       style={style}>
       {children}
     </SafeAreaView>

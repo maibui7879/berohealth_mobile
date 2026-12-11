@@ -22,12 +22,13 @@ export function Button({
   disabled = false,
   fullWidth = false,
   style,
+  className,
   ...pressableProps
 }: ButtonProps) {
   const isDisabled = disabled || loading;
   const variantClass = {
     primary: 'border-[#226B4D] bg-[#226B4D]',
-    secondary: 'border-[#E3F1EA] bg-[#E3F1EA]',
+    secondary: 'border-[#EEF6F0] bg-[#EEF6F0]',
     outline: 'border-[#226B4D] bg-white',
     text: 'border-transparent bg-transparent',
     danger: 'border-[#B42318] bg-[#B42318]',
@@ -40,7 +41,7 @@ export function Button({
       {...pressableProps}
       accessibilityRole="button"
       disabled={isDisabled}
-      className={`${fullWidth ? 'self-stretch' : ''} items-center justify-center rounded-[14px] border ${variantClass} ${sizeClass} ${isDisabled ? 'opacity-55' : ''}`}
+      className={`${className ?? ''} ${fullWidth ? 'self-stretch' : ''} items-center justify-center rounded-[14px] border ${variantClass} ${sizeClass} ${isDisabled ? 'opacity-55' : ''}`}
       style={style}>
       {loading ? <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? colors.surface : colors.primary} /> : <Text className={`text-center font-semibold ${size === 'small' ? 'text-sm' : 'text-base'} ${textClass}`}>{children}</Text>}
     </Pressable>

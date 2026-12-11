@@ -1,14 +1,6 @@
-import {
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type StyleProp,
-  type TextInputProps,
-  type TextStyle,
-  type ViewStyle,
-} from 'react-native';
-import { colors, radii, spacing } from './theme';
+import { useState } from 'react';
+import { Text, TextInput, View, type StyleProp, type TextInputProps, type TextStyle, type ViewStyle } from 'react-native';
+import { colors } from './theme';
 
 export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label?: string;
@@ -18,67 +10,23 @@ export interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   inputStyle?: StyleProp<TextStyle>;
 }
 
-export function TextField({
-  label,
-  helperText,
-  error,
-  accessibilityLabel,
-  accessibilityHint,
-  containerStyle,
-  inputStyle,
-  ...inputProps
-}: TextFieldProps) {
+export function TextField({ label, helperText, error, accessibilityLabel, accessibilityHint, containerStyle, inputStyle, className, ...inputProps }: TextFieldProps) {
+  const [focused, setFocused] = useState(false);
   const supportingText = error ?? helperText;
-
   return (
-    <View style={[styles.container, containerStyle]}>
-      {label ? <Text style={styles.label}>{label}</Text> : null}
+    <View className="gap-1" style={containerStyle}>
+      {label ? <Text className="text-sm font-medium text-[#24312B]">{label}</Text> : null}
       <TextInput
         {...inputProps}
         accessibilityLabel={accessibilityLabel ?? label}
         accessibilityHint={accessibilityHint ?? error}
+        onFocus={event => { setFocused(true); inputProps.onFocus?.(event); }}
+        onBlur={event => { setFocused(false); inputProps.onBlur?.(event); }}
         placeholderTextColor={colors.mutedText}
-        style={[styles.input, error && styles.inputError, inputStyle]}
+        className={`${className ?? ''} min-h-[52px] rounded-[12px] border bg-white px-4 py-3 text-base text-[#24312B] ${error ? 'border-[#B42318]' : focused ? 'border-[#226B4D]' : 'border-[#E3E7E3]'}`}
+        style={inputStyle}
       />
-      {supportingText ? (
-        <Text
-          accessibilityRole={error ? 'alert' : 'text'}
-          style={[styles.supportingText, error && styles.errorText]}>
-          {supportingText}
-        </Text>
-      ) : null}
+      {supportingText ? <Text accessibilityRole={error ? 'alert' : 'text'} className={`text-xs ${error ? 'text-[#B42318]' : 'text-[#667085]'}`}>{supportingText}</Text> : null}
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    gap: spacing.xs,
-  },
-  label: {
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '500',
-  },
-  input: {
-    minHeight: 48,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    color: colors.text,
-    fontSize: 16,
-  },
-  inputError: {
-    borderColor: colors.danger,
-  },
-  supportingText: {
-    color: colors.mutedText,
-    fontSize: 12,
-  },
-  errorText: {
-    color: colors.danger,
-  },
-});

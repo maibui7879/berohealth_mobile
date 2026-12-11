@@ -3,12 +3,14 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import {
   ChevronRight,
+  BarChart3,
+  BookOpen,
+  HeartPulse,
   LogOut,
   Settings,
   UserRound,
@@ -19,8 +21,6 @@ import {
   Card,
   ConfirmDialog,
   colors,
-  radii,
-  spacing,
 } from '../../../components';
 import {
   nutritionService,
@@ -31,11 +31,8 @@ import {
 } from '../../../core/services';
 import { useAuth } from '../../../core/auth';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
-import {
-  localProfileService,
-  type LocalProfile,
-} from '../services/local-profile.service';
-import { EditProfileModal } from '../components/EditProfileModal';
+import type { LocalProfile } from '../services/local-profile.service';
+import { EditProfileModal, type ProfileEditSection } from '../components/EditProfileModal';
 import { FoodPreferenceModal } from '../components/FoodPreferenceModal';
 
 const localProfileFrom = (user: CurrentUser | null): LocalProfile => ({
@@ -44,6 +41,13 @@ const localProfileFrom = (user: CurrentUser | null): LocalProfile => ({
   gender: user?.profile?.gender ?? '',
   height_cm: user?.profile?.height_cm,
   current_weight_kg: user?.profile?.current_weight_kg,
+  goal_type: user?.profile?.goal_type,
+  diet_type: user?.profile?.diet_type,
+  activity_level: user?.profile?.activity_level,
+  occupation: user?.profile?.occupation,
+  activity_habits: user?.profile?.activity_habits,
+  medical_conditions: user?.profile?.medical_conditions,
+  blood_type: user?.profile?.blood_type,
 });
 
 function displayValue(
@@ -69,23 +73,51 @@ function profileLabel(
   if (value === 'VEGAN') return t('Thuần chay');
   if (value === 'VEGETARIAN') return t('Ăn chay');
   if (value === 'KETO' || value === 'PALEO' || value === 'HALAL') return value;
+  if (value === 'SEDENTARY') return t('Ít vận động');
+  if (value === 'LIGHT') return t('Vận động nhẹ');
+  if (value === 'MODERATE') return t('Vận động vừa');
+  if (value === 'ACTIVE') return t('Vận động nhiều');
   return value || t('Chưa cập nhật');
 }
 
+function SectionHeading({
+  title,
+  icon: Icon,
+  onEdit,
+  editLabel,
+}: {
+  title: string;
+  icon: typeof UserRound;
+  onEdit?: () => void;
+  editLabel?: string;
+}) {
+  return (
+    <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center gap-3">
+        <Icon size={21} color={colors.primary} strokeWidth={2.2} />
+        <Text className="text-[17px] font-bold text-[#24312B]">{title}</Text>
+      </View>
+      {onEdit ? <Button accessibilityLabel={editLabel} onPress={onEdit} size="small" variant="text">{tStaticEdit}</Button> : null}
+    </View>
+  );
+}
+
+const tStaticEdit = 'Chỉnh sửa';
+
 function ProfileRow({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.profileRow}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
+    <View className="min-h-[47px] flex-row items-center justify-between gap-4 border-b border-[#E3E7E3]">
+      <Text className="text-sm text-[#667085]">{label}</Text>
+      <Text className="flex-1 text-right text-sm font-semibold text-[#24312B]">{value}</Text>
     </View>
   );
 }
 
 function PreferenceSummary({ label, items }: { label: string; items: string[] }) {
   return (
-    <View style={styles.preferenceSummary}>
-      <Text style={styles.preferenceLabel}>{label}</Text>
-      <Text style={styles.preferenceValue}>{items.length ? items.join(', ') : '—'}</Text>
+    <View className="gap-1">
+      <Text className="text-xs font-bold text-[#667085]">{label}</Text>
+      <Text className="text-sm leading-5 text-[#24312B]">{items.length ? items.join(', ') : '—'}</Text>
     </View>
   );
 }
@@ -102,7 +134,7 @@ export function ProfileScreen({
   const [user, setUser] = useState<CurrentUser | null>(authUser);
   const [loading, setLoading] = useState(!authUser);
   const [error, setError] = useState<string | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
+  const [editSection, setEditSection] = useState<ProfileEditSection | null>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [foodPreferenceOpen, setFoodPreferenceOpen] = useState(false);
   const [foodPreferences, setFoodPreferences] = useState<UserFoodPreference[]>(
@@ -122,6 +154,7 @@ export function ProfileScreen({
   const [draft, setDraft] = useState<LocalProfile>(() =>
     localProfileFrom(authUser),
   );
+  const [allergyDraft, setAllergyDraft] = useState('');
   const profile = user?.profile;
 
   useEffect(() => {
@@ -133,11 +166,12 @@ export function ProfileScreen({
         setUser(fetched);
         setFoodPreferences(fetched.food_preferences ?? []);
         setLocalProfile(localProfileFrom(fetched));
-        return fetched.id
-          ? localProfileService.get(fetched.id).then(local => {
-              if (active && local) setLocalProfile(local);
-            })
-          : undefined;
+        setAllergyDraft(
+          (fetched.allergies ?? [])
+            .map(item => (typeof item === 'string' ? item : item.allergen_name))
+            .join(', '),
+        );
+        return undefined;
       })
       .then(() => {
         if (active) setError(null);
@@ -208,9 +242,25 @@ export function ProfileScreen({
     [user?.allergies],
   );
 
-  const startEditing = () => {
+  const profileCompletion = useMemo(() => {
+    const checks = [
+      localProfile.full_name,
+      localProfile.date_of_birth,
+      localProfile.gender,
+      localProfile.height_cm,
+      localProfile.current_weight_kg,
+      profile?.goal_type,
+      profile?.diet_type,
+      profile?.activity_level,
+      profile?.blood_type,
+      allergies.length > 0,
+    ];
+    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+  }, [allergies.length, localProfile, profile]);
+
+  const startEditing = (section: ProfileEditSection) => {
     setDraft({ ...localProfile });
-    setEditOpen(true);
+    setEditSection(section);
   };
 
   const saveLocalProfile = async () => {
@@ -257,10 +307,22 @@ export function ProfileScreen({
       return;
     }
     try {
-      await localProfileService.set(user.id, updatedProfile);
+      const normalizedAllergies = allergyDraft
+        .split(',')
+        .map(item => item.trim())
+        .filter(Boolean);
+      await Promise.all([
+        usersService.updateProfile(updatedProfile),
+        usersService.updateAllergies(normalizedAllergies),
+      ]);
       setLocalProfile(updatedProfile);
+      setUser(current => current ? {
+        ...current,
+        profile: { ...current.profile, ...updatedProfile },
+        allergies: normalizedAllergies,
+      } : current);
       setError(null);
-      setEditOpen(false);
+      setEditSection(null);
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -350,9 +412,9 @@ export function ProfileScreen({
   };
 
   return (
-    <View style={styles.container}>
+    <View className="flex-1 bg-[#F8FAF8]">
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerClassName="gap-4 px-6 pb-6"
         showsVerticalScrollIndicator={false}
       >
         {error ? (
@@ -363,30 +425,40 @@ export function ProfileScreen({
             tone="error"
           />
         ) : null}
-        <Card style={styles.identityCard}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
+        <Card className="gap-5 border-[#DCE9DF] bg-[#F1F7F2] p-5">
+          <View className="flex-row items-center gap-4">
+          <View className="h-[58px] w-[58px] items-center justify-center rounded-full bg-[#226B4D]">
+            <Text className="text-2xl font-extrabold text-white">
               {(localProfile.full_name?.trim() || user?.email || 'B')
                 .charAt(0)
                 .toUpperCase()}
             </Text>
           </View>
-          <View style={styles.identityCopy}>
-            <Text style={styles.name}>
+          <View className="flex-1 gap-1">
+            <Text className="text-lg font-extrabold text-[#24312B]">
               {localProfile.full_name?.trim() ||
                 profile?.full_name ||
                 t('Người dùng Bero')}
             </Text>
-            <Text style={styles.email}>{user?.email ?? ''}</Text>
+            <Text className="text-[13px] text-[#667085]">{user?.email ?? ''}</Text>
           </View>
-          <UserRound size={20} color={colors.primary} />
+            <UserRound size={20} color={colors.primary} />
+          </View>
+          <View className="gap-2">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-sm font-semibold text-[#24312B]">{t('Mức độ hoàn thiện hồ sơ')}</Text>
+              <Text className="text-sm font-bold text-[#226B4D]">{profileCompletion}%</Text>
+            </View>
+            <View className="h-2 overflow-hidden rounded-full bg-[#DCE9DF]">
+              <View className="h-2 rounded-full bg-[#226B4D]" style={{ width: `${profileCompletion}%` }} />
+            </View>
+            <Text className="text-xs leading-4 text-[#667085]">{profileCompletion < 100 ? t('Bổ sung thông tin để nhận gợi ý phù hợp hơn.') : t('Hồ sơ của bạn đã đầy đủ.')}</Text>
+          </View>
+          {profileCompletion < 100 ? <Button fullWidth onPress={() => startEditing('personal')} variant="outline">{t('Hoàn thiện hồ sơ')}</Button> : null}
         </Card>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t('Thông tin cá nhân')}</Text>
-          {loading ? <ActivityIndicator color={colors.primary} /> : null}
-        </View>
-        <Card padding="none" style={styles.detailCard}>
+        <SectionHeading icon={UserRound} title={t('Thông tin cá nhân')} editLabel={t('Chỉnh sửa thông tin cá nhân')} onEdit={!loading ? () => startEditing('personal') : undefined} />
+        <Card padding="none" className="px-4">
           <ProfileRow
             label={t('Ngày sinh')}
             value={displayValue(localProfile.date_of_birth?.slice(0, 10), t)}
@@ -411,24 +483,10 @@ export function ProfileScreen({
                 : t('Chưa cập nhật')
             }
           />
-          <ProfileRow
-            label={t('Mục tiêu')}
-            value={profileLabel(profile?.goal_type, t)}
-          />
-          <ProfileRow
-            label={t('Chế độ ăn')}
-            value={profileLabel(profile?.diet_type, t)}
-          />
-          <ProfileRow
-            label={t('Dị ứng')}
-            value={allergies.length ? allergies.join(', ') : t('Không có')}
-          />
         </Card>
 
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t('Sở thích món ăn')}</Text>
-        </View>
-        <Card style={styles.foodPreferenceCard}>
+        <SectionHeading icon={BookOpen} title={t('Sở thích món ăn')} editLabel={t('Chỉnh sửa sở thích món ăn')} onEdit={() => setFoodPreferenceOpen(true)} />
+        <Card className="gap-4 p-4">
           {foodPreferences.length ? (
             <>
               <PreferenceSummary
@@ -445,12 +503,13 @@ export function ProfileScreen({
               />
             </>
           ) : (
-            <Text style={styles.emptyText}>
+            <Text className="text-[13px] leading-[19px] text-[#667085]">
               {t('Chưa có tùy chọn cá nhân hóa.')}
             </Text>
           )}
           <Button
             accessibilityLabel={t('Chỉnh sửa sở thích món ăn')}
+            fullWidth
             onPress={() => setFoodPreferenceOpen(true)}
             variant="secondary"
           >
@@ -458,23 +517,32 @@ export function ProfileScreen({
           </Button>
         </Card>
 
-        <Button
-          accessibilityLabel={t('Chỉnh sửa thông tin')}
-          fullWidth
-          onPress={startEditing}
-        >
-          {t('Chỉnh sửa thông tin')}
-        </Button>
+        <View className="mt-2 gap-3">
+          <SectionHeading icon={BarChart3} title={t('Mục tiêu & lối sống')} />
+          <Card className="gap-3 p-4">
+            <ProfileRow label={t('Mục tiêu')} value={profileLabel(profile?.goal_type, t)} />
+            <ProfileRow label={t('Chế độ ăn')} value={profileLabel(profile?.diet_type, t)} />
+            <ProfileRow label={t('Mức độ vận động')} value={profileLabel(profile?.activity_level, t)} />
+            <Button accessibilityLabel={t('Chỉnh sửa mục tiêu và lối sống')} fullWidth onPress={() => startEditing('goals')} variant="secondary">{t('Chỉnh sửa mục tiêu')}</Button>
+          </Card>
+          <SectionHeading icon={HeartPulse} title={t('Sức khỏe')} />
+          <Card className="gap-3 p-4">
+            <ProfileRow label={t('Dị ứng')} value={allergies.length ? allergies.join(', ') : t('Không có')} />
+            <ProfileRow label={t('Nhóm máu')} value={profile?.blood_type || t('Chưa cập nhật')} />
+            <ProfileRow label={t('Tình trạng sức khỏe')} value={profile?.medical_conditions?.length ? profile.medical_conditions.join(', ') : t('Chưa cập nhật')} />
+            <Button accessibilityLabel={t('Chỉnh sửa thông tin sức khỏe')} fullWidth onPress={() => startEditing('health')} variant="secondary">{t('Chỉnh sửa sức khỏe')}</Button>
+          </Card>
+        </View>
 
         <Pressable
           accessibilityRole="button"
           onPress={onOpenSettings}
-          style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
+          className="min-h-14 flex-row items-center gap-4 rounded-[14px] border border-[#E3E7E3] bg-white px-4 active:opacity-75"
         >
-          <View style={styles.menuIcon}>
+          <View className="h-[34px] w-[34px] items-center justify-center rounded-full bg-[#F1F7F2]">
             <Settings size={19} color={colors.primary} />
           </View>
-          <Text style={styles.menuLabel}>{t('Cài đặt')}</Text>
+          <Text className="flex-1 text-[15px] font-semibold text-[#24312B]">{t('Cài đặt')}</Text>
           <ChevronRight size={20} color={colors.mutedText} />
         </Pressable>
 
@@ -484,21 +552,24 @@ export function ProfileScreen({
           onPress={() => setLogoutOpen(true)}
           variant="outline"
         >
-          <View style={styles.logoutLabel}>
+          <View className="flex-row items-center gap-2">
             <LogOut size={17} color={colors.primary} />
-            <Text style={styles.logoutText}>{t('Đăng xuất')}</Text>
+            <Text className="text-base font-semibold text-[#226B4D]">{t('Đăng xuất')}</Text>
           </View>
         </Button>
       </ScrollView>
 
       <EditProfileModal
+        allergyDraft={allergyDraft}
         draft={draft}
+        onAllergiesChange={setAllergyDraft}
         onChange={updateDraft}
-        onClose={() => setEditOpen(false)}
+        onClose={() => setEditSection(null)}
         onSave={saveLocalProfile}
         profileLabel={profileLabel}
+        section={editSection ?? 'personal'}
         t={t}
-        visible={editOpen}
+        visible={editSection !== null}
       />
 
       <FoodPreferenceModal
@@ -534,82 +605,3 @@ export function ProfileScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: {
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.lg,
-  },
-  identityCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    padding: spacing.lg,
-  },
-  avatar: {
-    width: 58,
-    height: 58,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.round,
-    backgroundColor: colors.primary,
-  },
-  avatarText: { color: colors.surface, fontSize: 24, fontWeight: '800' },
-  identityCopy: { flex: 1, gap: spacing.xs },
-  name: { color: colors.text, fontSize: 18, fontWeight: '800' },
-  email: { color: colors.mutedText, fontSize: 13 },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  sectionTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
-  detailCard: { paddingHorizontal: spacing.md },
-  foodPreferenceCard: { gap: spacing.md, padding: spacing.md },
-  preferenceSummary: { gap: spacing.xs },
-  preferenceLabel: { color: colors.mutedText, fontSize: 12, fontWeight: '700' },
-  preferenceValue: { color: colors.text, fontSize: 14, lineHeight: 20 },
-  emptyText: { color: colors.mutedText, fontSize: 13, lineHeight: 19 },
-  searchError: { color: colors.danger, fontSize: 13, lineHeight: 19 },
-  profileRow: {
-    minHeight: 47,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  rowLabel: { color: colors.mutedText, fontSize: 14 },
-  rowValue: {
-    flex: 1,
-    color: colors.text,
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'right',
-  },
-  menuRow: {
-    minHeight: 56,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
-  },
-  menuIcon: {
-    width: 34,
-    height: 34,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radii.round,
-    backgroundColor: colors.primaryTint,
-  },
-  menuLabel: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
-  pressed: { opacity: 0.75 },
-  logoutLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  logoutText: { color: colors.primary, fontSize: 16, fontWeight: '600' },
-});
