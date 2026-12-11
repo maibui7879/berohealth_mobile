@@ -22,6 +22,7 @@ import {
 import { useEmailLogin } from '../hooks/useEmailLogin';
 import { useGoogleLogin } from '../hooks/useGoogleLogin';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
+import { BrandLogo } from '../components/BrandLogo';
 
 export interface LoginScreenProps {
   onAuthenticated?: () => void | Promise<void>;
@@ -67,6 +68,7 @@ export function LoginScreen({
           showsVerticalScrollIndicator={false}
         >
           <View>
+            <BrandLogo size={52} style={styles.brandMark} />
             <Text style={styles.title}>{t('Đăng nhập')}</Text>
 
             <Form style={styles.form}>
@@ -76,6 +78,7 @@ export function LoginScreen({
                 editable={!isLoading}
                 keyboardType="email-address"
                 label={t('Email')}
+                placeholder={t('Nhập email của bạn')}
                 returnKeyType="next"
                 textContentType="emailAddress"
                 value={email}
@@ -86,6 +89,7 @@ export function LoginScreen({
                 autoComplete="password"
                 editable={!isLoading}
                 label={t('Mật khẩu')}
+                placeholder={t('Nhập mật khẩu của bạn')}
                 returnKeyType="go"
                 secureTextEntry
                 textContentType="password"
@@ -200,10 +204,13 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.lg,
   },
   title: {
-    marginBottom: 52,
+    marginBottom: 40,
     color: colors.primary,
     fontSize: 28,
     fontWeight: '700',
+  },
+  brandMark: {
+    marginBottom: spacing.md,
   },
   form: {
     gap: spacing.md,

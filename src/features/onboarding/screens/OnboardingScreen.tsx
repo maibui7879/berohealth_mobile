@@ -733,7 +733,7 @@ export function OnboardingScreen({
     withSaving(async () => {
       if (unsupportedFields.length) {
         throw new Error(
-          `Backend yÃªu cáº§u trÆ°á»ng chÆ°a Ä‘Æ°á»£c á»©ng dá»¥ng há»— trá»£: ${unsupportedFields.join(
+          `Backend yêu cầu trường chưa được ứng dụng hỗ trợ: ${unsupportedFields.join(
             ', ',
           )}.`,
         );
@@ -741,27 +741,27 @@ export function OnboardingScreen({
       const update: Partial<UserProfile> = {};
       if (needsDate) {
         if (!birthDate || birthDate.getTime() > Date.now()) {
-          throw new Error(t('Vui lÃ²ng nháº­p ngÃ y sinh há»£p lá»‡.'));
+          throw new Error(t('Vui lòng nhập ngày sinh hợp lệ.'));
         }
         update.date_of_birth = toIsoDate(birthDate);
       }
       if (needsGender) {
         if (!isOneOf(gender, GENDERS)) {
-          throw new Error(t('Vui lÃ²ng chá»n giá»›i tÃ­nh.'));
+          throw new Error(t('Vui lòng chọn giới tính.'));
         }
         update.gender = gender;
       }
       if (needsHeight) {
         const value = Number(height.replace(',', '.'));
         if (!Number.isFinite(value) || value < 30 || value > 300) {
-          throw new Error(t('Chiá»u cao pháº£i trong khoáº£ng 30â€“300 cm.'));
+          throw new Error(t('Chiều cao phải trong khoảng 30–300 cm.'));
         }
         update.height_cm = value;
       }
       if (needsWeight) {
         const value = Number(weight.replace(',', '.'));
         if (!Number.isFinite(value) || value < 1 || value > 500) {
-          throw new Error(t('CÃ¢n náº·ng pháº£i trong khoáº£ng 1â€“500 kg.'));
+          throw new Error(t('Cân nặng phải trong khoảng 1–500 kg.'));
         }
         update.current_weight_kg = value;
       }
@@ -775,10 +775,10 @@ export function OnboardingScreen({
   const saveGoals = () =>
     withSaving(async () => {
       if (needsActivity && !isOneOf(activity, ACTIVITIES)) {
-        throw new Error(t('Vui lÃ²ng chá»n má»©c Ä‘á»™ váº­n Ä‘á»™ng.'));
+        throw new Error(t('Vui lòng chọn mức độ vận động.'));
       }
       if (needsGoal && !isOneOf(goal, GOALS)) {
-        throw new Error(t('Vui lÃ²ng chá»n má»¥c tiÃªu.'));
+        throw new Error(t('Vui lòng chọn mục tiêu.'));
       }
       const update: Partial<UserProfile> = {};
       if (needsActivity) {

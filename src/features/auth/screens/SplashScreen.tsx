@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Screen, colors, radii, spacing } from '../../../components';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
+import { BrandLogo } from '../components/BrandLogo';
 
 export interface SplashScreenProps {
   onFinished: () => void;
@@ -170,11 +171,7 @@ export function SplashScreen({ onFinished }: SplashScreenProps) {
           <Animated.View
             style={{ opacity: logoOpacity, transform: [{ scale: logoScale }] }}
           >
-            <View style={styles.logo}>
-              <View style={styles.logoCrossHorizontal} />
-              <View style={styles.logoCrossVertical} />
-              <View style={styles.logoDot} />
-            </View>
+            <BrandLogo />
           </Animated.View>
         </View>
         <View style={styles.copy}>

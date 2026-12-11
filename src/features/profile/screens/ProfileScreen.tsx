@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -7,25 +7,36 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ChevronRight, LogOut, Settings, UserRound } from 'lucide-react-native';
+import {
+  ChevronRight,
+  LogOut,
+  Settings,
+  UserRound,
+} from 'lucide-react-native';
 import {
   Alert,
-  AppModal,
   Button,
   Card,
   ConfirmDialog,
-  TextField,
   colors,
   radii,
   spacing,
 } from '../../../components';
-import { usersService, type CurrentUser } from '../../../core/services';
+import {
+  nutritionService,
+  usersService,
+  type CurrentUser,
+  type FoodPreferenceInput,
+  type UserFoodPreference,
+} from '../../../core/services';
 import { useAuth } from '../../../core/auth';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import {
   localProfileService,
   type LocalProfile,
 } from '../services/local-profile.service';
+import { EditProfileModal } from '../components/EditProfileModal';
+import { FoodPreferenceModal } from '../components/FoodPreferenceModal';
 
 const localProfileFrom = (user: CurrentUser | null): LocalProfile => ({
   full_name: user?.profile?.full_name ?? '',
@@ -70,6 +81,15 @@ function ProfileRow({ label, value }: { label: string; value: string }) {
   );
 }
 
+function PreferenceSummary({ label, items }: { label: string; items: string[] }) {
+  return (
+    <View style={styles.preferenceSummary}>
+      <Text style={styles.preferenceLabel}>{label}</Text>
+      <Text style={styles.preferenceValue}>{items.length ? items.join(', ') : '—'}</Text>
+    </View>
+  );
+}
+
 export function ProfileScreen({
   onOpenSettings,
   onLogout,
@@ -84,6 +104,18 @@ export function ProfileScreen({
   const [error, setError] = useState<string | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [foodPreferenceOpen, setFoodPreferenceOpen] = useState(false);
+  const [foodPreferences, setFoodPreferences] = useState<UserFoodPreference[]>(
+    authUser?.food_preferences ?? [],
+  );
+  const [foodQuery, setFoodQuery] = useState('');
+  const [foodResults, setFoodResults] = useState<
+    Awaited<ReturnType<typeof nutritionService.searchFoods>>
+  >([]);
+  const [foodSearching, setFoodSearching] = useState(false);
+  const [foodSearchError, setFoodSearchError] = useState<string | null>(null);
+  const foodSearchSequence = useRef(0);
+  const [foodSaving, setFoodSaving] = useState(false);
   const [localProfile, setLocalProfile] = useState<LocalProfile>(() =>
     localProfileFrom(authUser),
   );
@@ -99,6 +131,7 @@ export function ProfileScreen({
       .then(fetched => {
         if (!active) return;
         setUser(fetched);
+        setFoodPreferences(fetched.food_preferences ?? []);
         setLocalProfile(localProfileFrom(fetched));
         return fetched.id
           ? localProfileService.get(fetched.id).then(local => {
@@ -125,6 +158,47 @@ export function ProfileScreen({
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    const normalizedQuery = foodQuery.trim();
+    if (!foodPreferenceOpen || normalizedQuery.length < 2) {
+      setFoodResults([]);
+      setFoodSearchError(null);
+      setFoodSearching(false);
+      return;
+    }
+    let active = true;
+    const controller = new AbortController();
+    const sequence = ++foodSearchSequence.current;
+    const timer = setTimeout(() => {
+      setFoodSearching(true);
+      setFoodSearchError(null);
+      nutritionService
+        .searchFoods({ q: normalizedQuery, limit: 8, signal: controller.signal })
+        .then(results => {
+          if (active && sequence === foodSearchSequence.current) {
+            setFoodResults(results);
+          }
+        })
+        .catch(() => {
+          if (controller.signal.aborted) return;
+          if (active && sequence === foodSearchSequence.current) {
+            setFoodResults([]);
+            setFoodSearchError('Không thể tải danh sách món. Vui lòng thử lại.');
+          }
+        })
+        .finally(() => {
+          if (active && sequence === foodSearchSequence.current) {
+            setFoodSearching(false);
+          }
+        });
+    }, 250);
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [foodPreferenceOpen, foodQuery]);
 
   const allergies = useMemo(
     () =>
@@ -200,6 +274,80 @@ export function ProfileScreen({
     key: K,
     value: LocalProfile[K],
   ) => setDraft(current => ({ ...current, [key]: value }));
+
+  const toggleFoodPreference = (
+    food: Awaited<ReturnType<typeof nutritionService.searchFoods>>[number],
+    preference: FoodPreferenceInput['preference'],
+  ) => {
+    setFoodPreferences(current => {
+      const existing = current.find(item => item.food_id === food.id);
+      if (existing?.preference === preference) {
+        return current.filter(item => item.id !== existing.id);
+      }
+      return [
+        ...current.filter(item => item.food_id !== food.id),
+        {
+          id: existing?.id ?? `draft-${food.id}`,
+          food_id: food.id,
+          food_name_vi: food.display_name_vi || food.food_name_vi,
+          food_name_en: food.food_name_en,
+          preference,
+        },
+      ];
+    });
+  };
+
+  const addCustomFoodPreference = (
+    preference: FoodPreferenceInput['preference'],
+  ) => {
+    const name = foodQuery.trim();
+    if (!name) return;
+    setFoodPreferences(current => {
+      const key = name.toLocaleLowerCase();
+      const existing = current.find(
+        item => item.food_id === null && item.food_name_vi.toLocaleLowerCase() === key,
+      );
+      if (existing?.preference === preference) {
+        return current.filter(item => item.id !== existing.id);
+      }
+      return [
+        ...current.filter(
+          item => item.food_id !== null || item.food_name_vi.toLocaleLowerCase() !== key,
+        ),
+        {
+          id: existing?.id ?? `draft-custom-${Date.now()}`,
+          food_id: null,
+          food_name_vi: name,
+          food_name_en: null,
+          preference,
+        },
+      ];
+    });
+    setFoodQuery('');
+    setFoodResults([]);
+  };
+
+  const saveFoodPreferences = async () => {
+    setFoodSaving(true);
+    setError(null);
+    try {
+      const saved = await usersService.updateFoodPreferences(
+        foodPreferences.map(item => ({
+          ...(item.food_id
+            ? { food_id: item.food_id }
+            : { food_name_vi: item.food_name_vi }),
+          preference: item.preference,
+        })),
+      );
+      setFoodPreferences(saved);
+      setUser(current => (current ? { ...current, food_preferences: saved } : current));
+      setFoodPreferenceOpen(false);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t('Không thể lưu sở thích món ăn.'));
+    } finally {
+      setFoodSaving(false);
+    }
+  };
 
   return (
     <View style={styles.container}>
@@ -277,6 +425,39 @@ export function ProfileScreen({
           />
         </Card>
 
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>{t('Sở thích món ăn')}</Text>
+        </View>
+        <Card style={styles.foodPreferenceCard}>
+          {foodPreferences.length ? (
+            <>
+              <PreferenceSummary
+                label={t('Thích')}
+                items={foodPreferences
+                  .filter(item => item.preference === 'LIKE')
+                  .map(item => item.food_name_vi)}
+              />
+              <PreferenceSummary
+                label={t('Không thích')}
+                items={foodPreferences
+                  .filter(item => item.preference === 'DISLIKE')
+                  .map(item => item.food_name_vi)}
+              />
+            </>
+          ) : (
+            <Text style={styles.emptyText}>
+              {t('Chưa có tùy chọn cá nhân hóa.')}
+            </Text>
+          )}
+          <Button
+            accessibilityLabel={t('Chỉnh sửa sở thích món ăn')}
+            onPress={() => setFoodPreferenceOpen(true)}
+            variant="secondary"
+          >
+            {t('Chỉnh sửa sở thích món ăn')}
+          </Button>
+        </Card>
+
         <Button
           accessibilityLabel={t('Chỉnh sửa thông tin')}
           fullWidth
@@ -310,96 +491,31 @@ export function ProfileScreen({
         </Button>
       </ScrollView>
 
-      <AppModal
-        description={t(
-          'Thông tin chỉ được lưu trên thiết bị và không cập nhật lên hồ sơ máy chủ.',
-        )}
-        footer={
-          <View style={styles.modalActions}>
-            <Button
-              onPress={() => setEditOpen(false)}
-              style={styles.modalAction}
-              variant="outline"
-            >
-              {t('Hủy')}
-            </Button>
-            <Button onPress={saveLocalProfile} style={styles.modalAction}>
-              {t('Lưu thay đổi')}
-            </Button>
-          </View>
-        }
-        onRequestClose={() => setEditOpen(false)}
-        title={t('Chỉnh sửa hồ sơ')}
+      <EditProfileModal
+        draft={draft}
+        onChange={updateDraft}
+        onClose={() => setEditOpen(false)}
+        onSave={saveLocalProfile}
+        profileLabel={profileLabel}
+        t={t}
         visible={editOpen}
-      >
-        <TextField
-          label={t('Tên hiển thị')}
-          value={draft.full_name ?? ''}
-          onChangeText={value => updateDraft('full_name', value)}
-        />
-        <TextField
-          label={t('Ngày sinh')}
-          placeholder="YYYY-MM-DD"
-          value={draft.date_of_birth ?? ''}
-          onChangeText={value => updateDraft('date_of_birth', value)}
-        />
-        <Text style={styles.formLabel}>{t('Giới tính')}</Text>
-        <View style={styles.choiceRow}>
-          {(['FEMALE', 'MALE', 'OTHER'] as const).map(value => (
-            <Pressable
-              key={value}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: draft.gender === value }}
-              onPress={() => updateDraft('gender', value)}
-              style={[
-                styles.choice,
-                draft.gender === value && styles.choiceSelected,
-              ]}
-            >
-              <Text
-                style={[
-                  styles.choiceText,
-                  draft.gender === value && styles.choiceTextSelected,
-                ]}
-              >
-                {profileLabel(value, t)}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-        <View style={styles.inputRow}>
-          <TextField
-            containerStyle={styles.flexInput}
-            keyboardType="decimal-pad"
-            label={t('Chiều cao')}
-            placeholder="cm"
-            value={draft.height_cm == null ? '' : String(draft.height_cm)}
-            onChangeText={value =>
-              updateDraft(
-                'height_cm',
-                value === '' ? undefined : Number(value.replace(',', '.')),
-              )
-            }
-          />
-          <TextField
-            containerStyle={styles.flexInput}
-            keyboardType="decimal-pad"
-            label={t('Cân nặng')}
-            placeholder="kg"
-            value={
-              draft.current_weight_kg == null
-                ? ''
-                : String(draft.current_weight_kg)
-            }
-            onChangeText={value =>
-              updateDraft(
-                'current_weight_kg',
-                value === '' ? undefined : Number(value.replace(',', '.')),
-              )
-            }
-          />
-        </View>
-      </AppModal>
+      />
+
+      <FoodPreferenceModal
+        error={foodSearchError}
+        onAddCustom={addCustomFoodPreference}
+        onClose={() => setFoodPreferenceOpen(false)}
+        onQueryChange={setFoodQuery}
+        onSave={saveFoodPreferences}
+        onToggle={toggleFoodPreference}
+        preferences={foodPreferences}
+        query={foodQuery}
+        results={foodResults}
+        saving={foodSaving}
+        searching={foodSearching}
+        t={t}
+        visible={foodPreferenceOpen}
+      />
 
       <ConfirmDialog
         cancelLabel={t('Hủy')}
@@ -450,6 +566,12 @@ const styles = StyleSheet.create({
   },
   sectionTitle: { color: colors.text, fontSize: 17, fontWeight: '700' },
   detailCard: { paddingHorizontal: spacing.md },
+  foodPreferenceCard: { gap: spacing.md, padding: spacing.md },
+  preferenceSummary: { gap: spacing.xs },
+  preferenceLabel: { color: colors.mutedText, fontSize: 12, fontWeight: '700' },
+  preferenceValue: { color: colors.text, fontSize: 14, lineHeight: 20 },
+  emptyText: { color: colors.mutedText, fontSize: 13, lineHeight: 19 },
+  searchError: { color: colors.danger, fontSize: 13, lineHeight: 19 },
   profileRow: {
     minHeight: 47,
     flexDirection: 'row',
@@ -490,25 +612,4 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.75 },
   logoutLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   logoutText: { color: colors.primary, fontSize: 16, fontWeight: '600' },
-  modalActions: { flexDirection: 'row', gap: spacing.sm },
-  modalAction: { flex: 1 },
-  formLabel: { color: colors.text, fontSize: 14, fontWeight: '500' },
-  choiceRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  choice: {
-    minHeight: 40,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.md,
-    backgroundColor: colors.surface,
-  },
-  choiceSelected: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primaryTint,
-  },
-  choiceText: { color: colors.mutedText, fontSize: 13, fontWeight: '600' },
-  choiceTextSelected: { color: colors.primary },
-  inputRow: { flexDirection: 'row', gap: spacing.md },
-  flexInput: { flex: 1 },
 });

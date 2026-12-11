@@ -120,13 +120,18 @@ export interface FoodCatalogItem {
 export interface FoodSearchQuery {
   q: string;
   limit?: number;
+  signal?: AbortSignal;
 }
 
 export const nutritionService = {
   searchFoods: (query: FoodSearchQuery) => {
     const params = new URLSearchParams({ q: query.q });
     if (query.limit !== undefined) params.set('limit', String(query.limit));
-    return api.get<FoodCatalogItem[]>(`/foods/search?${params.toString()}`);
+    return api.get<FoodCatalogItem[]>(
+      `/foods/search?${params.toString()}`,
+      true,
+      query.signal,
+    );
   },
   getFood: (id: string) =>
     api.get<FoodCatalogItem>(`/foods/${encodeURIComponent(id)}`),

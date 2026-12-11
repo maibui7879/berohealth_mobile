@@ -15,6 +15,7 @@ import { sessionService } from './src/core/services';
 import type { CurrentUser, OnboardingContext } from './src/core/services';
 import { ResumeSessionModal } from './src/features/auth/components/ResumeSessionModal';
 import { LoginScreen } from './src/features/auth/screens/LoginScreen';
+import { RegisterScreen } from './src/features/auth/screens/RegisterScreen';
 import { SplashScreen } from './src/features/auth/screens/SplashScreen';
 import { OnboardingScreen } from './src/features/onboarding/screens/OnboardingScreen';
 import { MainLayout } from './src/navigation/MainLayout';
@@ -48,6 +49,7 @@ function AppContent() {
     | 'splash'
     | 'checking'
     | 'login'
+    | 'register'
     | 'resume'
     | 'onboarding'
     | 'setup-error'
@@ -162,6 +164,11 @@ function AppContent() {
             {t('Đăng xuất')}
           </Button>
         </View>
+      ) : screen === 'register' ? (
+        <RegisterScreen
+          onBackToLogin={() => setScreen('login')}
+          onRegistered={handleAuthenticated}
+        />
       ) : screen === 'login' || screen === 'resume' ? (
         <Animated.View
           style={[
@@ -179,7 +186,10 @@ function AppContent() {
             },
           ]}
         >
-          <LoginScreen onAuthenticated={handleAuthenticated} />
+          <LoginScreen
+            onAuthenticated={handleAuthenticated}
+            onRegister={() => setScreen('register')}
+          />
           <ResumeSessionModal
             accountLabel={accountLabel}
             onContinue={() => {
