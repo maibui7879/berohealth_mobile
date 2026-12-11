@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Modal,
@@ -9,7 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { CalendarDays, ChevronLeft } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, CircleHelp } from 'lucide-react-native';
 import {
   Button,
   Card,
@@ -29,8 +29,11 @@ import {
   type OnboardingContext,
   type OnboardingStatus,
   type UserProfile,
+  type FoodPreferenceInput,
+  type UserFoodPreference,
   type WellnessModule,
 } from '../../../core/services';
+import { nutritionService, type FoodCatalogItem } from '../../../core/services';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 
 const MODULES: Array<{
@@ -86,7 +89,13 @@ const DIETS = [
 ] as const;
 type DietType = (typeof DIETS)[number]['value'];
 
-type Stage = 'consent' | 'modules' | 'profile' | 'complete';
+type Stage =
+  | 'consent'
+  | 'modules'
+  | 'profile'
+  | 'goals'
+  | 'personalization'
+  | 'complete';
 
 interface OnboardingScreenProps {
   initialUser: CurrentUser;
@@ -425,7 +434,57 @@ function LegalContent({
   );
 }
 
-function Metric({ label, value }: { label: string; value: number | null }) {
+type MetricKey = 'bmr' | 'tdee' | 'calories' | 'water';
+
+const METRIC_DETAILS: Record<
+  MetricKey,
+  { title: string; unit: string; description: string; guidance: string }
+> = {
+  bmr: {
+    title: 'Năng lượng cơ bản (BMR)',
+    unit: 'kcal/ngày',
+    description:
+      'Lượng năng lượng cơ thể cần để duy trì các hoạt động sống cơ bản khi nghỉ ngơi, như hô hấp và tuần hoàn.',
+    guidance:
+      'Đây là ước tính nền tảng, không phải lượng calo bạn nên ăn mỗi ngày.',
+  },
+  tdee: {
+    title: 'Nhu cầu năng lượng (TDEE)',
+    unit: 'kcal/ngày',
+    description:
+      'Tổng năng lượng cơ thể ước tính tiêu hao mỗi ngày, bao gồm BMR và mức độ vận động của bạn.',
+    guidance:
+      'TDEE có thể thay đổi khi cân nặng, thói quen hoặc mức độ vận động thay đổi.',
+  },
+  calories: {
+    title: 'Mục tiêu calo mỗi ngày',
+    unit: 'kcal/ngày',
+    description:
+      'Mức năng lượng tham khảo mỗi ngày dựa trên hồ sơ và mục tiêu sức khỏe bạn đã chọn.',
+    guidance:
+      'Hãy xem đây là mục tiêu tham khảo; nhu cầu thực tế có thể khác nhau giữa mỗi người.',
+  },
+  water: {
+    title: 'Mục tiêu nước mỗi ngày',
+    unit: 'ml/ngày',
+    description:
+      'Lượng chất lỏng tham khảo cần bổ sung trong ngày, được ước tính từ hồ sơ và mục tiêu của bạn.',
+    guidance:
+      'Thời tiết, mồ hôi, bệnh lý và chỉ định chuyên môn có thể làm thay đổi nhu cầu nước.',
+  },
+};
+
+function Metric({
+  label,
+  value,
+  metricKey,
+  onInfo,
+}: {
+  label: string;
+  value: number | null;
+  metricKey: MetricKey;
+  onInfo: (metricKey: MetricKey) => void;
+}) {
   const { t, locale } = useTranslation();
   return (
     <Card
@@ -434,7 +493,27 @@ function Metric({ label, value }: { label: string; value: number | null }) {
       }`}
       style={styles.metricCard}
     >
-      <Text style={styles.metricLabel}>{t(label)}</Text>
+      <View style={styles.metricHeader}>
+        <Text style={styles.metricLabel}>{t(label)}</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t(`Giải thích ${label}`)}
+          hitSlop={8}
+          onPress={() => onInfo(metricKey)}
+          style={({ pressed }) => [
+            styles.metricHelpButton,
+            pressed && styles.metricHelpButtonPressed,
+          ]}
+        >
+          <CircleHelp
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            size={19}
+            color={colors.primary}
+            strokeWidth={2}
+          />
+        </Pressable>
+      </View>
       <Text style={styles.metricValue}>
         {value === null
           ? t('Chưa thể tính')
@@ -462,6 +541,7 @@ export function OnboardingScreen({
   const [acceptedLegal, setAcceptedLegal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedMetric, setSelectedMetric] = useState<MetricKey | null>(null);
 
   const [height, setHeight] = useState(
     profile?.height_cm == null ? '' : String(profile.height_cm),
@@ -483,6 +563,12 @@ export function OnboardingScreen({
   const [hydrationRestricted, setHydrationRestricted] = useState(
     profile?.hydration_restricted ?? false,
   );
+  const [foodPreferences, setFoodPreferences] = useState<
+    UserFoodPreference[]
+  >(initialUser.food_preferences ?? []);
+  const [foodQuery, setFoodQuery] = useState('');
+  const [foodResults, setFoodResults] = useState<FoodCatalogItem[]>([]);
+  const [foodSearching, setFoodSearching] = useState(false);
 
   const missing = missingFields(context.onboarding);
   const supportedFields = new Set([
@@ -502,6 +588,32 @@ export function OnboardingScreen({
   const needsWeight = missing.has('current_weight_kg');
   const needsActivity = missing.has('activity_level');
   const needsGoal = missing.has('goal_type');
+
+  useEffect(() => {
+    if (stage !== 'personalization' || foodQuery.trim().length < 2) {
+      setFoodResults([]);
+      return;
+    }
+    let active = true;
+    const timer = setTimeout(() => {
+      setFoodSearching(true);
+      nutritionService
+        .searchFoods({ q: foodQuery.trim(), limit: 8 })
+        .then(results => {
+          if (active) setFoodResults(results);
+        })
+        .catch(() => {
+          if (active) setFoodResults([]);
+        })
+        .finally(() => {
+          if (active) setFoodSearching(false);
+        });
+    }, 350);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [foodQuery, stage]);
 
   const refreshContext = async () => {
     const refreshed = await sessionService.loadOnboardingContext();
@@ -552,6 +664,8 @@ export function OnboardingScreen({
           ? 'consent'
           : hasMissingFields(refreshed.onboarding)
           ? 'profile'
+          : selectedModules.includes('nutrition')
+          ? 'personalization'
           : 'complete',
       );
     });
@@ -615,6 +729,137 @@ export function OnboardingScreen({
       );
     });
 
+  const savePersonal = () =>
+    withSaving(async () => {
+      if (unsupportedFields.length) {
+        throw new Error(
+          `Backend yÃªu cáº§u trÆ°á»ng chÆ°a Ä‘Æ°á»£c á»©ng dá»¥ng há»— trá»£: ${unsupportedFields.join(
+            ', ',
+          )}.`,
+        );
+      }
+      const update: Partial<UserProfile> = {};
+      if (needsDate) {
+        if (!birthDate || birthDate.getTime() > Date.now()) {
+          throw new Error(t('Vui lÃ²ng nháº­p ngÃ y sinh há»£p lá»‡.'));
+        }
+        update.date_of_birth = toIsoDate(birthDate);
+      }
+      if (needsGender) {
+        if (!isOneOf(gender, GENDERS)) {
+          throw new Error(t('Vui lÃ²ng chá»n giá»›i tÃ­nh.'));
+        }
+        update.gender = gender;
+      }
+      if (needsHeight) {
+        const value = Number(height.replace(',', '.'));
+        if (!Number.isFinite(value) || value < 30 || value > 300) {
+          throw new Error(t('Chiá»u cao pháº£i trong khoáº£ng 30â€“300 cm.'));
+        }
+        update.height_cm = value;
+      }
+      if (needsWeight) {
+        const value = Number(weight.replace(',', '.'));
+        if (!Number.isFinite(value) || value < 1 || value > 500) {
+          throw new Error(t('CÃ¢n náº·ng pháº£i trong khoáº£ng 1â€“500 kg.'));
+        }
+        update.current_weight_kg = value;
+      }
+      if (Object.keys(update).length > 0) {
+        await usersService.updateProfile(update);
+      }
+      await refreshContext();
+      setStage('goals');
+    });
+
+  const saveGoals = () =>
+    withSaving(async () => {
+      if (needsActivity && !isOneOf(activity, ACTIVITIES)) {
+        throw new Error(t('Vui lÃ²ng chá»n má»©c Ä‘á»™ váº­n Ä‘á»™ng.'));
+      }
+      if (needsGoal && !isOneOf(goal, GOALS)) {
+        throw new Error(t('Vui lÃ²ng chá»n má»¥c tiÃªu.'));
+      }
+      const update: Partial<UserProfile> = {};
+      if (needsActivity) {
+        update.activity_level = activity as UserProfile['activity_level'];
+      }
+      if (needsGoal) {
+        update.goal_type = goal as UserProfile['goal_type'];
+      }
+      if (Object.keys(update).length > 0) {
+        await usersService.updateProfile(update);
+      }
+      await refreshContext();
+      setStage(selectedModules.includes('nutrition') ? 'personalization' : 'complete');
+    });
+
+  const toggleFoodPreference = (
+    food: FoodCatalogItem,
+    preference: FoodPreferenceInput['preference'],
+  ) => {
+    setFoodPreferences(current => {
+      const existing = current.find(item => item.food_id === food.id);
+      if (existing?.preference === preference) {
+        return current.filter(item => item.id !== existing.id);
+      }
+      const next: UserFoodPreference = {
+        id: existing?.id ?? `draft-${food.id}`,
+        food_id: food.id,
+        food_name_vi: food.display_name_vi || food.food_name_vi,
+        food_name_en: food.food_name_en,
+        preference,
+      };
+      return [...current.filter(item => item.food_id !== food.id), next];
+    });
+  };
+
+  const addCustomFoodPreference = (
+    preference: FoodPreferenceInput['preference'],
+  ) => {
+    const name = foodQuery.trim();
+    if (!name) return;
+    setFoodPreferences(current => {
+      const existing = current.find(
+        item =>
+          item.food_id === null &&
+          item.food_name_vi.toLocaleLowerCase() === name.toLocaleLowerCase(),
+      );
+      if (existing?.preference === preference) {
+        return current.filter(item => item.id !== existing.id);
+      }
+      return [
+        ...current.filter(
+          item =>
+            item.food_id !== null ||
+            item.food_name_vi.toLocaleLowerCase() !== name.toLocaleLowerCase(),
+        ),
+        {
+          id: existing?.id ?? `draft-custom-${Date.now()}`,
+          food_id: null,
+          food_name_vi: name,
+          food_name_en: null,
+          preference,
+        },
+      ];
+    });
+    setFoodQuery('');
+    setFoodResults([]);
+  };
+
+  const savePersonalization = () =>
+    withSaving(async () => {
+      await usersService.updateFoodPreferences(
+        foodPreferences.map(item => ({
+          ...(item.food_id
+            ? { food_id: item.food_id }
+            : { food_name_vi: item.food_name_vi }),
+          preference: item.preference,
+        })),
+      );
+      setStage('complete');
+    });
+
   const toggleModule = (module: WellnessModule) => {
     setSelectedModules(current =>
       current.includes(module)
@@ -634,10 +879,18 @@ export function OnboardingScreen({
       ? context.consent.accepted
         ? 2
         : 3
+      : stage === 'goals'
+      ? context.consent.accepted
+        ? 3
+        : 4
+      : stage === 'personalization'
+      ? context.consent.accepted
+        ? 4
+        : 5
       : context.consent.accepted
-      ? 3
-      : 4;
-  const stageTotal = context.consent.accepted ? 3 : 4;
+      ? 5
+      : 6;
+  const stageTotal = context.consent.accepted ? 5 : 6;
 
   return (
     <KeyboardAvoidingView
@@ -647,7 +900,7 @@ export function OnboardingScreen({
       <Screen style={styles.screen}>
         <View style={styles.container}>
           <View style={styles.header}>
-            {stage === 'profile' || stage === 'complete' ? (
+            {stage !== 'consent' && stage !== 'modules' ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
@@ -658,7 +911,15 @@ export function OnboardingScreen({
                 disabled={saving}
                 onPress={() => {
                   setError(null);
-                  setStage('modules');
+                  setStage(
+                    stage === 'profile'
+                      ? 'modules'
+                      : stage === 'goals'
+                      ? 'profile'
+                      : stage === 'personalization'
+                      ? 'goals'
+                      : 'personalization',
+                  );
                 }}
                 hitSlop={8}
                 style={styles.headerButton}
@@ -691,7 +952,11 @@ export function OnboardingScreen({
               : stage === 'modules'
               ? t('Chọn tính năng bạn cần')
               : stage === 'profile'
-              ? t('Hoàn thiện hồ sơ sức khỏe')
+              ? t('Thông tin cá nhân')
+              : stage === 'goals'
+              ? t('Mục tiêu và lối sống')
+              : stage === 'personalization'
+              ? t('Cá nhân hóa khẩu vị')
               : t('Thiết lập đã sẵn sàng')}
           </Text>
           <Text style={styles.subtitle}>
@@ -703,8 +968,12 @@ export function OnboardingScreen({
               ? t('Lựa chọn này quyết định những thông tin hồ sơ cần thiết.')
               : stage === 'profile'
               ? t(
-                  'Các mục bên dưới đang được yêu cầu bởi tính năng bạn đã bật.',
+                  'Nhập các thông tin cơ bản để tính chỉ số phù hợp.',
                 )
+              : stage === 'goals'
+              ? t('Cho biết mục tiêu và mức độ vận động của bạn.')
+              : stage === 'personalization'
+              ? t('Chọn món bạn thích hoặc không muốn được gợi ý.')
               : t('Các chỉ số dưới đây được máy chủ tính từ hồ sơ của bạn.')}
           </Text>
 
@@ -809,7 +1078,7 @@ export function OnboardingScreen({
                 {context.onboarding.disclaimer}
               </Text>
             </ScrollView>
-          ) : stage === 'profile' ? (
+          ) : stage === 'profile' || stage === 'goals' ? (
             <ScrollView
               style={styles.content}
               contentContainerStyle={styles.contentInner}
@@ -824,7 +1093,8 @@ export function OnboardingScreen({
                   {unsupportedFields.join(', ')}.
                 </Text>
               ) : null}
-              {needsDate || needsGender || needsHeight || needsWeight ? (
+              {stage === 'profile' &&
+              (needsDate || needsGender || needsHeight || needsWeight) ? (
                 <Card style={styles.fieldCard}>
                   <Text style={styles.cardTitle}>{t('Thông tin cá nhân')}</Text>
                   {needsHeight || needsWeight ? (
@@ -872,7 +1142,7 @@ export function OnboardingScreen({
                   ) : null}
                 </Card>
               ) : null}
-              {needsActivity || needsGoal ? (
+              {stage === 'goals' && (needsActivity || needsGoal) ? (
                 <Card style={styles.fieldCard}>
                   {needsActivity ? (
                     <ChoiceRow
@@ -896,6 +1166,91 @@ export function OnboardingScreen({
                 {context.onboarding.disclaimer}
               </Text>
             </ScrollView>
+          ) : stage === 'personalization' ? (
+            <ScrollView
+              style={styles.content}
+              contentContainerStyle={styles.contentInner}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              <Card style={styles.fieldCard}>
+                <Text style={styles.cardTitle}>{t('Món ăn của bạn')}</Text>
+                <Text style={styles.paragraph}>
+                  {t('Tìm trong catalog rồi chọn Thích hoặc Không thích. Bạn cũng có thể nhập món chưa có trong catalog.')}
+                </Text>
+                <TextField
+                  label={t('Tìm món ăn')}
+                  value={foodQuery}
+                  onChangeText={setFoodQuery}
+                  placeholder={t('Ví dụ: phở, cá hồi')}
+                  accessibilityLabel={t('Tìm món ăn trong catalog')}
+                />
+                {foodSearching ? (
+                  <Text style={styles.paragraph}>{t('Đang tìm món...')}</Text>
+                ) : null}
+                {foodResults.map(food => (
+                  <View key={food.id} style={styles.foodResult}>
+                    <View style={styles.optionCopy}>
+                      <Text style={styles.optionTitle}>
+                        {food.display_name_vi || food.food_name_vi}
+                      </Text>
+                      <Text style={styles.optionDescription}>
+                        {food.kcal_100g} kcal/100g
+                      </Text>
+                    </View>
+                    <View style={styles.foodActions}>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t('Thích')} ${food.display_name_vi || food.food_name_vi}`}
+                        onPress={() => toggleFoodPreference(food, 'LIKE')}
+                        style={styles.foodAction}
+                      >
+                        <Text style={styles.foodActionText}>{t('Thích')}</Text>
+                      </Pressable>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`${t('Không thích')} ${food.display_name_vi || food.food_name_vi}`}
+                        onPress={() => toggleFoodPreference(food, 'DISLIKE')}
+                        style={styles.foodAction}
+                      >
+                        <Text style={styles.foodActionText}>{t('Không thích')}</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                ))}
+                {foodQuery.trim().length >= 2 && foodResults.length === 0 && !foodSearching ? (
+                  <View style={styles.customFoodRow}>
+                    <Text style={styles.paragraph}>
+                      {t('Chưa có món phù hợp? Thêm món này:')} “{foodQuery.trim()}”
+                    </Text>
+                    <View style={styles.foodActions}>
+                      <Button size="small" onPress={() => addCustomFoodPreference('LIKE')}>
+                        {t('Thích')}
+                      </Button>
+                      <Button size="small" variant="secondary" onPress={() => addCustomFoodPreference('DISLIKE')}>
+                        {t('Không thích')}
+                      </Button>
+                    </View>
+                  </View>
+                ) : null}
+              </Card>
+              {foodPreferences.length > 0 ? (
+                <Card style={styles.fieldCard}>
+                  <Text style={styles.cardTitle}>{t('Đã chọn')}</Text>
+                  {foodPreferences.map(item => (
+                    <View key={item.id} style={styles.selectedFoodRow}>
+                      <Text style={styles.optionTitle}>{item.food_name_vi}</Text>
+                      <Text style={styles.preferenceBadge}>
+                        {item.preference === 'LIKE' ? t('Thích') : t('Không thích')}
+                      </Text>
+                    </View>
+                  ))}
+                </Card>
+              ) : null}
+              <Text style={styles.disclaimer}>
+                {t('Bạn có thể thay đổi các lựa chọn này trong hồ sơ sau này.')}
+              </Text>
+            </ScrollView>
           ) : (
             <ScrollView
               style={styles.content}
@@ -905,18 +1260,26 @@ export function OnboardingScreen({
               <View style={styles.metricGrid}>
                 <Metric
                   label="Năng lượng cơ bản (BMR)"
+                  metricKey="bmr"
+                  onInfo={setSelectedMetric}
                   value={context.onboarding.metrics.bmr}
                 />
                 <Metric
                   label="Nhu cầu năng lượng (TDEE)"
+                  metricKey="tdee"
+                  onInfo={setSelectedMetric}
                   value={context.onboarding.metrics.tdee}
                 />
                 <Metric
                   label="Mục tiêu calo mỗi ngày"
+                  metricKey="calories"
+                  onInfo={setSelectedMetric}
                   value={context.onboarding.metrics.daily_kcal_target}
                 />
                 <Metric
                   label="Mục tiêu nước mỗi ngày"
+                  metricKey="water"
+                  onInfo={setSelectedMetric}
                   value={context.onboarding.metrics.daily_water_target}
                 />
               </View>
@@ -971,9 +1334,27 @@ export function OnboardingScreen({
                 size="large"
                 loading={saving}
                 disabled={unsupportedFields.length > 0}
-                onPress={saveProfile}
+                onPress={savePersonal}
               >
                 {t('Lưu hồ sơ')}
+              </Button>
+            ) : stage === 'goals' ? (
+              <Button
+                fullWidth
+                size="large"
+                loading={saving}
+                onPress={saveGoals}
+              >
+                {t('Tiếp tục')}
+              </Button>
+            ) : stage === 'personalization' ? (
+              <Button
+                fullWidth
+                size="large"
+                loading={saving}
+                onPress={savePersonalization}
+              >
+                {t('Lưu cá nhân hóa')}
               </Button>
             ) : (
               <Button fullWidth size="large" onPress={onComplete}>
@@ -982,6 +1363,57 @@ export function OnboardingScreen({
             )}
           </View>
         </View>
+        <Modal
+          visible={selectedMetric !== null}
+          transparent
+          animationType="slide"
+          onRequestClose={() => setSelectedMetric(null)}
+        >
+          <View style={styles.modalBackdrop}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('Đóng giải thích chỉ số')}
+              onPress={() => setSelectedMetric(null)}
+              style={StyleSheet.absoluteFill}
+            />
+            {selectedMetric ? (
+              <View accessibilityViewIsModal style={styles.metricInfoSheet}>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalTitle}>
+                    {t(METRIC_DETAILS[selectedMetric].title)}
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={t('Đóng')}
+                    hitSlop={8}
+                    onPress={() => setSelectedMetric(null)}
+                    style={styles.modalCloseButton}
+                  >
+                    <Text style={styles.modalClose}>{t('Đóng')}</Text>
+                  </Pressable>
+                </View>
+                <Text style={styles.metricInfoUnit}>
+                  {t('Đơn vị')}: {t(METRIC_DETAILS[selectedMetric].unit)}
+                </Text>
+                <Text style={styles.metricInfoText}>
+                  {t(METRIC_DETAILS[selectedMetric].description)}
+                </Text>
+                <View style={styles.metricInfoNote}>
+                  <Text style={styles.metricInfoNoteText}>
+                    {t(METRIC_DETAILS[selectedMetric].guidance)}
+                  </Text>
+                </View>
+                <Button
+                  fullWidth
+                  size="large"
+                  onPress={() => setSelectedMetric(null)}
+                >
+                  {t('Đã hiểu')}
+                </Button>
+              </View>
+            ) : null}
+          </View>
+        </Modal>
       </Screen>
     </KeyboardAvoidingView>
   );
@@ -1047,6 +1479,32 @@ const styles = StyleSheet.create({
   optionCopy: { flex: 1, gap: spacing.xs },
   optionTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
   optionDescription: { color: colors.mutedText, fontSize: 12, lineHeight: 17 },
+  foodResult: {
+    gap: spacing.sm,
+    paddingVertical: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  foodActions: { flexDirection: 'row', gap: spacing.xs },
+  foodAction: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+    borderRadius: radii.sm,
+    backgroundColor: colors.primaryTint,
+  },
+  foodActionText: { color: colors.primary, fontSize: 12, fontWeight: '700' },
+  customFoodRow: { gap: spacing.sm, paddingTop: spacing.sm },
+  selectedFoodRow: {
+    minHeight: 40,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  preferenceBadge: { color: colors.primary, fontSize: 12, fontWeight: '700' },
   checkbox: {
     width: 21,
     height: 21,
@@ -1117,6 +1575,12 @@ const styles = StyleSheet.create({
   },
   modalTitle: { color: colors.text, fontSize: 20, fontWeight: '800' },
   modalClose: { color: colors.primary, fontSize: 14, fontWeight: '700' },
+  modalCloseButton: {
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+  },
   dateColumns: { flexDirection: 'row', gap: spacing.sm },
   dateColumn: { flex: 1, gap: spacing.xs },
   dateColumnLabel: {
@@ -1180,6 +1644,44 @@ const styles = StyleSheet.create({
   },
   metricGrid: { gap: spacing.sm },
   metricCard: { gap: spacing.xs, padding: spacing.md },
+  metricHeader: {
+    minHeight: 28,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   metricLabel: { color: colors.mutedText, fontSize: 12, fontWeight: '600' },
+  metricHelpButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginVertical: -8,
+    marginRight: -8,
+    borderRadius: radii.round,
+  },
+  metricHelpButtonPressed: { backgroundColor: colors.primaryTint },
   metricValue: { color: colors.text, fontSize: 18, fontWeight: '800' },
+  metricInfoSheet: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.xl,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    backgroundColor: colors.background,
+  },
+  metricInfoUnit: {
+    color: colors.primary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  metricInfoText: { color: colors.text, fontSize: 15, lineHeight: 23 },
+  metricInfoNote: {
+    padding: spacing.md,
+    borderRadius: radii.sm,
+    backgroundColor: colors.primaryTint,
+  },
+  metricInfoNoteText: { color: colors.mutedText, fontSize: 13, lineHeight: 19 },
 });

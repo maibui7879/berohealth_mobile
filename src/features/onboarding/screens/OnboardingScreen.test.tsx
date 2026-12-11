@@ -5,7 +5,7 @@ jest.mock('lucide-react-native', () => {
   const ReactActual = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
   const Icon = () => ReactActual.createElement(View);
-  return { CalendarDays: Icon, ChevronLeft: Icon };
+  return { CalendarDays: Icon, ChevronLeft: Icon, CircleHelp: Icon };
 });
 
 jest.mock('react-native-safe-area-context', () => {
@@ -25,7 +25,10 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('../../../core/services', () => ({
   sessionService: { loadOnboardingContext: jest.fn() },
-  usersService: { updateProfile: jest.fn() },
+  usersService: {
+    updateProfile: jest.fn(),
+    updateFoodPreferences: jest.fn(),
+  },
   wellnessService: { acceptConsent: jest.fn() },
 }));
 
@@ -106,7 +109,8 @@ test('uses backend missing fields to decide what profile data to request', async
   jest
     .mocked(sessionService.loadOnboardingContext)
     .mockResolvedValueOnce(afterModuleSave)
-    .mockResolvedValueOnce(completeContext);
+    .mockResolvedValueOnce(completeContext)
+    .mockResolvedValue(completeContext);
 
   const onComplete = jest.fn();
   const initialUser: CurrentUser = { profile: {} };
@@ -141,6 +145,8 @@ test('uses backend missing fields to decide what profile data to request', async
   expect(usersService.updateProfile).toHaveBeenNthCalledWith(2, {
     height_cm: 170,
   });
+  await pressButton(renderer!, 'Tiếp tục');
+  await pressButton(renderer!, 'Lưu cá nhân hóa');
   expect(
     renderer!.root.findByProps({
       accessibilityLabel: 'Nhu cầu năng lượng (TDEE): 2200',

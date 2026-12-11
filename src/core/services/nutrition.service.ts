@@ -103,7 +103,33 @@ export interface NutritionPlanInput {
   items: unknown[];
 }
 
+export interface FoodCatalogItem {
+  id: string;
+  food_name_vi: string;
+  food_name_en: string | null;
+  display_name_vi?: string | null;
+  kcal_100g: number;
+  protein_100g: number;
+  carbs_100g: number;
+  fat_100g: number;
+  source?: string | null;
+  image_url?: string | null;
+  image_credit?: string | null;
+}
+
+export interface FoodSearchQuery {
+  q: string;
+  limit?: number;
+}
+
 export const nutritionService = {
+  searchFoods: (query: FoodSearchQuery) => {
+    const params = new URLSearchParams({ q: query.q });
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    return api.get<FoodCatalogItem[]>(`/foods/search?${params.toString()}`);
+  },
+  getFood: (id: string) =>
+    api.get<FoodCatalogItem>(`/foods/${encodeURIComponent(id)}`),
   createMeal: (dto: CreateMealInput) => api.post<MealResponse>('/nutrition/meals', dto),
   updateMeal: (id: string, dto: UpdateMealInput) =>
     api.patch<MealResponse>(`/nutrition/meals/${encodeURIComponent(id)}`, dto),

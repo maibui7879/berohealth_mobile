@@ -53,7 +53,11 @@ export function AppModal({
         ) : (
           <View pointerEvents="none" style={StyleSheet.absoluteFill} />
         )}
-        <Card accessibilityRole="dialog" style={styles.dialog}>
+        <Card
+          accessibilityViewIsModal
+          accessibilityLabel={title}
+          style={styles.dialog}
+        >
           {(title || description) && (
             <View style={styles.header}>
               <View style={styles.headerContent}>

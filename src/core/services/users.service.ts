@@ -2,6 +2,30 @@ import { api } from '../api';
 import type { BmrFormula, WellnessModule } from './wellness.service';
 import type { MessageResponse } from './types';
 
+export type FoodPreferenceKind = 'LIKE' | 'DISLIKE';
+
+export interface UserFoodPreference {
+  id: string;
+  user_id?: string;
+  food_id: string | null;
+  food_name_vi: string;
+  food_name_en: string | null;
+  preference: FoodPreferenceKind;
+  kcal_100g?: number;
+  protein_100g?: number;
+  carbs_100g?: number;
+  fat_100g?: number;
+  note?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FoodPreferenceInput {
+  food_id?: string;
+  food_name_vi?: string;
+  preference: FoodPreferenceKind;
+}
+
 export interface UserProfile {
   full_name?: string;
   avatar_url?: string;
@@ -42,6 +66,7 @@ export interface CurrentUser {
   profile?: UserProfile | null;
   setting?: UserSettings | null;
   allergies?: { allergen_name: string }[] | string[];
+  food_preferences?: UserFoodPreference[];
 }
 
 export interface UploadFile {
@@ -57,6 +82,12 @@ export const usersService = {
     api.put<CurrentUser>('/users/profile', dto),
   updateAllergies: (allergies: string[]) =>
     api.put<CurrentUser>('/users/allergies', { allergies }),
+  getFoodPreferences: () =>
+    api.get<UserFoodPreference[]>('/users/food-preferences'),
+  updateFoodPreferences: (food_preferences: FoodPreferenceInput[]) =>
+    api.put<UserFoodPreference[]>('/users/food-preferences', {
+      food_preferences,
+    }),
   updateSettings: (dto: Partial<UserSettings>) =>
     api.put<UserSettings>('/users/settings', dto),
   updateLocale: (locale: 'vi' | 'en') =>
