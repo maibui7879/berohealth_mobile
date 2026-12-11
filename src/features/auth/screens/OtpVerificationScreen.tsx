@@ -1,14 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  Keyboard,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
-import { Alert, Button, Screen, colors, radii, spacing } from '../../../components';
+import { Alert, Button, Screen, colors } from '../../../components';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 
 export interface OtpVerificationScreenProps {
@@ -49,19 +42,19 @@ export function OtpVerificationScreen({
   };
 
   return (
-    <Screen style={styles.screen}>
-      <View style={styles.content}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Quay lại')} onPress={onBack} style={styles.backButton}>
+    <Screen className="flex-1 bg-[#F6F9F7]">
+      <View className="flex-1 px-6 pt-4">
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Quay lại')} onPress={onBack} className="h-11 w-11 justify-center">
           <ChevronLeft color={colors.primary} size={24} />
         </Pressable>
-        <Text style={styles.title}>{t('Xác thực OTP')}</Text>
-        <Text style={styles.description}>{description}</Text>
-        <Text style={styles.email}>{email}</Text>
+        <Text className="mt-2 text-[28px] font-bold text-[#226B4D]">{t('Xác thực OTP')}</Text>
+        <Text className="mt-4 text-sm leading-5 text-[#64748B]">{description}</Text>
+        <Text className="mt-1 text-sm font-bold text-[#19392D]">{email}</Text>
 
-        <Pressable onPress={() => inputRef.current?.focus()} style={styles.otpRow}>
+        <Pressable onPress={() => inputRef.current?.focus()} className="relative mt-8 flex-row justify-between">
           {Array.from({ length: 6 }, (_, index) => (
-            <View key={index} style={[styles.otpBox, otp[index] && styles.otpBoxFilled]}>
-              <Text style={styles.otpText}>{otp[index] ?? ''}</Text>
+            <View key={index} className={`h-14 w-11 items-center justify-center rounded-[14px] border bg-white ${otp[index] ? 'border-[#226B4D]' : 'border-[#D8E5DC]'}`}>
+              <Text className="text-[22px] font-bold text-[#19392D]">{otp[index] ?? ''}</Text>
             </View>
           ))}
           <TextInput
@@ -74,17 +67,17 @@ export function OtpVerificationScreen({
             onSubmitEditing={() => {
               if (otp.length === 6) void onConfirm(otp);
             }}
-            style={styles.hiddenInput}
+            className="absolute h-px w-px opacity-0"
             value={otp}
           />
         </Pressable>
 
-        {error ? <Alert message={error} style={styles.error} tone="error" /> : null}
+        {error ? <Alert message={error} className="mb-4 mt-4" tone="error" /> : null}
         <Button disabled={otp.length !== 6 || loading} fullWidth loading={loading} onPress={() => { Keyboard.dismiss(); void onConfirm(otp); }} size="large">
           {t('Xác nhận')}
         </Button>
-        <Pressable accessibilityRole="button" disabled={seconds > 0 || loading} onPress={() => void resend()} style={styles.resendButton}>
-          <Text style={[styles.resendText, seconds === 0 && styles.resendActive]}>
+        <Pressable accessibilityRole="button" disabled={seconds > 0 || loading} onPress={() => void resend()} className="items-center py-4">
+          <Text className={`text-sm ${seconds === 0 ? 'font-bold text-[#226B4D]' : 'text-[#64748B]'}`}>
             {seconds > 0 ? `${t('Không nhận được mã OTP? Gửi lại')} (${seconds}s)` : t('Gửi lại mã OTP')}
           </Text>
         </Pressable>
@@ -92,21 +85,3 @@ export function OtpVerificationScreen({
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { backgroundColor: colors.background },
-  content: { flex: 1, paddingHorizontal: spacing.lg, paddingTop: spacing.md },
-  backButton: { width: 44, height: 44, justifyContent: 'center' },
-  title: { marginTop: spacing.sm, color: colors.primary, fontSize: 28, fontWeight: '700' },
-  description: { marginTop: spacing.md, color: colors.mutedText, fontSize: 14, lineHeight: 20 },
-  email: { marginTop: spacing.xs, color: colors.text, fontSize: 14, fontWeight: '700' },
-  otpRow: { position: 'relative', flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.xl },
-  otpBox: { width: 44, height: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: radii.md, backgroundColor: colors.surface },
-  otpBoxFilled: { borderColor: colors.primary },
-  otpText: { color: colors.text, fontSize: 22, fontWeight: '700' },
-  hiddenInput: { position: 'absolute', width: 1, height: 1, opacity: 0 },
-  error: { marginTop: spacing.md, marginBottom: spacing.md },
-  resendButton: { alignItems: 'center', paddingVertical: spacing.md },
-  resendText: { color: colors.mutedText, fontSize: 14 },
-  resendActive: { color: colors.primary, fontWeight: '700' },
-});

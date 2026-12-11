@@ -3,13 +3,7 @@ import {
   SafeAreaView,
   type Edge,
 } from 'react-native-safe-area-context';
-import {
-  StyleSheet,
-  type StyleProp,
-  type ViewProps,
-  type ViewStyle,
-} from 'react-native';
-import { colors } from './theme';
+import type { StyleProp, ViewProps, ViewStyle } from 'react-native';
 
 export interface ScreenProps
   extends PropsWithChildren<Omit<ViewProps, 'style'>> {
@@ -27,15 +21,10 @@ export function Screen({
     <SafeAreaView
       {...viewProps}
       edges={edges}
-      style={[styles.container, style]}>
+      className="flex-1 bg-[#F6F9F7]"
+      style={style}>
       {children}
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-});
