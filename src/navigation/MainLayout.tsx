@@ -68,7 +68,7 @@ export function MainLayout({ onLogout }: { onLogout: () => void }) {
         </View>
 
         {showSettings ? (
-          <SettingsScreen />
+          <SettingsScreen onPasswordChanged={onLogout} />
         ) : activeTab === 'profile' ? (
           <ProfileScreen
             onLogout={onLogout}

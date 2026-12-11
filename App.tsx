@@ -12,10 +12,14 @@ import { Button, colors } from './src/components';
 import { AuthProvider, useAuth } from './src/core/auth';
 import { I18nProvider, useTranslation } from './src/core/i18n/I18nProvider';
 import { sessionService } from './src/core/services';
-import type { CurrentUser, OnboardingContext } from './src/core/services';
+import type { CurrentUser, OnboardingContext, RegisterRequestOtpInput } from './src/core/services';
 import { ResumeSessionModal } from './src/features/auth/components/ResumeSessionModal';
 import { LoginScreen } from './src/features/auth/screens/LoginScreen';
 import { RegisterScreen } from './src/features/auth/screens/RegisterScreen';
+import { OtpVerificationScreen } from './src/features/auth/screens/OtpVerificationScreen';
+import { ForgotPasswordScreen } from './src/features/auth/screens/ForgotPasswordScreen';
+import { ResetPasswordScreen } from './src/features/auth/screens/ResetPasswordScreen';
+import { authService } from './src/features/auth/services/auth.service';
 import { SplashScreen } from './src/features/auth/screens/SplashScreen';
 import { OnboardingScreen } from './src/features/onboarding/screens/OnboardingScreen';
 import { MainLayout } from './src/navigation/MainLayout';
@@ -50,6 +54,10 @@ function AppContent() {
     | 'checking'
     | 'login'
     | 'register'
+    | 'registerOtp'
+    | 'forgotPassword'
+    | 'forgotOtp'
+    | 'resetPassword'
     | 'resume'
     | 'onboarding'
     | 'setup-error'
@@ -62,6 +70,9 @@ function AppContent() {
   const [onboardingContext, setOnboardingContext] =
     useState<OnboardingContext | null>(null);
   const [setupError, setSetupError] = useState<string | null>(null);
+  const [registrationInput, setRegistrationInput] = useState<RegisterRequestOtpInput | null>(null);
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [recoveryOtp, setRecoveryOtp] = useState('');
   const transition = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -167,7 +178,48 @@ function AppContent() {
       ) : screen === 'register' ? (
         <RegisterScreen
           onBackToLogin={() => setScreen('login')}
-          onRegistered={handleAuthenticated}
+          onGoogleRegistered={handleAuthenticated}
+          onOtpRequested={input => {
+            setRegistrationInput(input);
+            setScreen('registerOtp');
+          }}
+        />
+      ) : screen === 'registerOtp' && registrationInput ? (
+        <OtpVerificationScreen
+          description={t('Mã xác nhận 6 số đã được gửi về email của bạn.')}
+          email={registrationInput.email}
+          onBack={() => setScreen('register')}
+          onConfirm={async otp => {
+            await authService.verifyRegistrationOtp({ email: registrationInput.email, otp });
+            await handleAuthenticated();
+          }}
+          onResend={async () => { await authService.requestRegistrationOtp(registrationInput); }}
+        />
+      ) : screen === 'forgotPassword' ? (
+        <ForgotPasswordScreen
+          onBack={() => setScreen('login')}
+          onOtpRequested={email => {
+            setRecoveryEmail(email);
+            setScreen('forgotOtp');
+          }}
+        />
+      ) : screen === 'forgotOtp' ? (
+        <OtpVerificationScreen
+          description={t('Mã xác nhận 6 số đã được gửi về email của bạn.')}
+          email={recoveryEmail}
+          onBack={() => setScreen('forgotPassword')}
+          onConfirm={otp => {
+            setRecoveryOtp(otp);
+            setScreen('resetPassword');
+          }}
+          onResend={async () => { await authService.requestPasswordReset({ email: recoveryEmail }); }}
+        />
+      ) : screen === 'resetPassword' ? (
+        <ResetPasswordScreen
+          email={recoveryEmail}
+          onBack={() => setScreen('forgotOtp')}
+          onDone={() => setScreen('login')}
+          otp={recoveryOtp}
         />
       ) : screen === 'login' || screen === 'resume' ? (
         <Animated.View
@@ -188,6 +240,7 @@ function AppContent() {
         >
           <LoginScreen
             onAuthenticated={handleAuthenticated}
+            onForgotPassword={() => setScreen('forgotPassword')}
             onRegister={() => setScreen('register')}
           />
           <ResumeSessionModal

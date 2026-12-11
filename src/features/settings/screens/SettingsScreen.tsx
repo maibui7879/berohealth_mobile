@@ -22,6 +22,7 @@ import {
   useTranslation,
   type AppLocale,
 } from '../../../core/i18n/I18nProvider';
+import { ChangePasswordSection } from '../components/ChangePasswordSection';
 
 const defaults: UserSettings = {
   show_water: true,
@@ -90,7 +91,7 @@ function TimeInput({
   );
 }
 
-export function SettingsScreen() {
+export function SettingsScreen({ onPasswordChanged }: { onPasswordChanged?: () => void } = {}) {
   const { locale, setLocale, t } = useTranslation();
   const [settings, setSettings] = useState<UserSettings>(defaults);
   const [loading, setLoading] = useState(true);
@@ -408,6 +409,7 @@ export function SettingsScreen() {
             ))}
           </View>
         </Card>
+        {onPasswordChanged ? <ChangePasswordSection onChanged={onPasswordChanged} /> : null}
       </ScrollView>
     </View>
   );

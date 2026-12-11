@@ -21,14 +21,18 @@ import {
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import { authService } from '../services/auth.service';
 import { BrandLogo } from '../components/BrandLogo';
+import { useGoogleLogin } from '../hooks/useGoogleLogin';
+import type { RegisterRequestOtpInput } from '../../../core/services';
 
 export interface RegisterScreenProps {
-  onRegistered?: () => void | Promise<void>;
+  onOtpRequested?: (input: RegisterRequestOtpInput) => void | Promise<void>;
+  onGoogleRegistered?: () => void | Promise<void>;
   onBackToLogin?: () => void;
 }
 
 export function RegisterScreen({
-  onRegistered,
+  onOtpRequested,
+  onGoogleRegistered,
   onBackToLogin,
 }: RegisterScreenProps) {
   const { t } = useTranslation();
@@ -38,6 +42,8 @@ export function RegisterScreen({
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { signInWithGoogle, loading: googleLoading, error: googleError } = useGoogleLogin();
+  const busy = loading || googleLoading;
 
   const handleRegister = async () => {
     const cleanName = fullName.trim();
@@ -63,17 +69,23 @@ export function RegisterScreen({
     setLoading(true);
     setError(null);
     try {
-      await authService.register({
+      const input = {
         full_name: cleanName,
         email: cleanEmail,
         password,
-      });
-      await onRegistered?.();
+      } satisfies RegisterRequestOtpInput;
+      await authService.requestRegistrationOtp(input);
+      await onOtpRequested?.(input);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t('Đăng ký thất bại. Vui lòng thử lại.'));
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleGoogleRegister = async () => {
+    const tokens = await signInWithGoogle();
+    if (tokens) await onGoogleRegistered?.();
   };
 
   return (
@@ -106,7 +118,7 @@ export function RegisterScreen({
             <Form style={styles.form}>
               <TextField
                 autoCapitalize="words"
-                editable={!loading}
+                editable={!busy}
                 label={t('Họ và tên')}
                 placeholder={t('Nhập họ và tên của bạn')}
                 value={fullName}
@@ -115,7 +127,7 @@ export function RegisterScreen({
               <TextField
                 autoCapitalize="none"
                 autoComplete="email"
-                editable={!loading}
+                editable={!busy}
                 keyboardType="email-address"
                 label={t('Email')}
                 placeholder={t('Nhập email của bạn')}
@@ -126,7 +138,7 @@ export function RegisterScreen({
               <TextField
                 autoCapitalize="none"
                 autoComplete="password"
-                editable={!loading}
+                editable={!busy}
                 label={t('Mật khẩu')}
                 placeholder={t('Ít nhất 6 ký tự')}
                 secureTextEntry
@@ -136,7 +148,7 @@ export function RegisterScreen({
               />
               <TextField
                 autoCapitalize="none"
-                editable={!loading}
+                editable={!busy}
                 label={t('Xác nhận mật khẩu')}
                 placeholder={t('Nhập lại mật khẩu')}
                 secureTextEntry
@@ -147,24 +159,40 @@ export function RegisterScreen({
               />
             </Form>
 
-            {error ? (
+            {error || googleError ? (
               <Alert
                 accessibilityLabel={t('Lỗi đăng ký')}
-                message={error}
+                message={error ?? googleError ?? ''}
                 style={styles.error}
                 tone="error"
               />
             ) : null}
 
             <Button
-              disabled={loading}
+              disabled={busy}
               fullWidth
               loading={loading}
               onPress={handleRegister}
               size="large"
               style={styles.registerButton}
             >
-              {t('Tạo tài khoản')}
+              {t('Đăng ký')}
+            </Button>
+
+            <View style={styles.separator}>
+              <View style={styles.separatorLine} />
+              <Text style={styles.separatorText}>{t('Hoặc đăng ký với')}</Text>
+              <View style={styles.separatorLine} />
+            </View>
+            <Button
+              disabled={busy}
+              fullWidth
+              loading={googleLoading}
+              onPress={handleGoogleRegister}
+              size="large"
+              variant="outline"
+            >
+              Google
             </Button>
           </View>
 
@@ -195,5 +223,8 @@ const styles = StyleSheet.create({
   form: { gap: spacing.md, marginTop: spacing.lg },
   error: { marginTop: spacing.md, marginBottom: spacing.md },
   registerButton: { marginTop: spacing.md },
+  separator: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg, marginBottom: spacing.md },
+  separatorLine: { height: StyleSheet.hairlineWidth, flex: 1, backgroundColor: colors.border },
+  separatorText: { color: colors.mutedText, fontSize: 13 },
   legalCopy: { paddingHorizontal: spacing.sm, color: colors.mutedText, fontSize: 12, lineHeight: 18, textAlign: 'center' },
 });
