@@ -1,4 +1,5 @@
-import { api, apiRequest } from '../api';
+import { api, apiRequest, getAccessToken } from '../api';
+import { API_BASE_URL } from '../config';
 import type { MealType } from './nutrition.service';
 
 export interface AnalyzeFoodInput {
@@ -111,6 +112,102 @@ export interface AiChatResponse {
   [key: string]: unknown;
 }
 
+export type AiChatStreamEvent =
+  | { type: 'meta'; conversation_id?: string; suggested_questions?: string[] }
+  | { type: 'token'; token: string }
+  | { type: 'done' }
+  | { type: 'error'; message: string; conversation_id?: string; retryable?: boolean };
+
+async function streamChat(
+  input: AiChatInput,
+  onEvent: (event: AiChatStreamEvent) => void,
+  signal?: AbortSignal,
+) {
+  const accessToken = await getAccessToken();
+  const consume = (rawEvent: string) => {
+    const data = rawEvent
+      .split(/\r?\n/)
+      .filter(line => line.startsWith('data:'))
+      .map(line => line.slice(5).trimStart())
+      .join('\n')
+      .trim();
+    if (!data) return;
+    if (data === '[DONE]') {
+      onEvent({ type: 'done' });
+      return;
+    }
+
+    const payload = JSON.parse(data) as Record<string, unknown>;
+    if (typeof payload.token === 'string') onEvent({ type: 'token', token: payload.token });
+    else if (payload.error_429 === true || typeof payload.error === 'string') {
+      onEvent({
+        type: 'error',
+        message: typeof payload.error === 'string' ? payload.error : 'AI đang quá tải. Vui lòng thử lại.',
+        conversation_id: typeof payload.conversation_id === 'string' ? payload.conversation_id : undefined,
+        retryable: payload.error_429 === true,
+      });
+    } else {
+      onEvent({
+        type: 'meta',
+        conversation_id: typeof payload.conversation_id === 'string' ? payload.conversation_id : undefined,
+        suggested_questions: Array.isArray(payload.suggested_questions)
+          ? payload.suggested_questions.filter((item): item is string => typeof item === 'string')
+          : undefined,
+      });
+    }
+  };
+
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    const url = `${API_BASE_URL.replace(/\/+$/, '')}/ai/chat/stream`;
+    let cursor = 0;
+    let buffer = '';
+    let settled = false;
+
+    const processResponse = (raw: string) => {
+      const next = raw.slice(cursor);
+      cursor = raw.length;
+      if (!next) return;
+      buffer += next;
+      const events = buffer.split(/\r?\n\r?\n/);
+      buffer = events.pop() ?? '';
+      events.forEach(consume);
+    };
+
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener('abort', abort);
+      if (error) reject(error);
+      else resolve();
+    };
+    const abort = () => {
+      xhr.abort();
+      finish(new Error('AbortError'));
+    };
+
+    xhr.open('POST', url);
+    xhr.setRequestHeader('Accept', 'text/event-stream');
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    if (accessToken) xhr.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+    xhr.onprogress = () => processResponse(xhr.responseText ?? '');
+    xhr.onreadystatechange = () => {
+      if (xhr.readyState !== XMLHttpRequest.DONE) return;
+      processResponse(xhr.responseText ?? '');
+      if (xhr.status >= 200 && xhr.status < 300) {
+        if (buffer.trim()) consume(buffer);
+        finish();
+      } else {
+        finish(new Error(`Chat request failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => finish(new Error('Không thể kết nối với Bero AI.'));
+    xhr.onabort = () => finish(new Error('AbortError'));
+    signal?.addEventListener('abort', abort, { once: true });
+    xhr.send(JSON.stringify(input));
+  });
+}
+
 export const aiService = {
   analyzeFood(input: AnalyzeFoodInput) {
     const form = new FormData();
@@ -137,6 +234,7 @@ export const aiService = {
     api.post<Record<string, unknown>>('/ai/review-day', input),
   chat: (input: AiChatInput) =>
     api.post<AiChatResponse>('/ai/chat', input),
+  streamChat,
   retryChat: (conversationId: string) =>
     api.post<AiChatResponse>('/ai/chat/retry', { conversation_id: conversationId }),
   listConversations: () => api.get<Record<string, unknown>[]>('/ai/conversations'),

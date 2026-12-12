@@ -35,6 +35,7 @@ import {
 import { nutritionService, type FoodCatalogItem } from '../../../core/services';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import { OnboardingLayout } from '../../../layouts';
+import { FoodPreferenceModal } from '../../profile/components/FoodPreferenceModal';
 
 const MODULES: Array<{
   value: WellnessModule;
@@ -569,6 +570,8 @@ export function OnboardingScreen({
   const [foodQuery, setFoodQuery] = useState('');
   const [foodResults, setFoodResults] = useState<FoodCatalogItem[]>([]);
   const [foodSearching, setFoodSearching] = useState(false);
+  const [foodSearchError, setFoodSearchError] = useState<string | null>(null);
+  const [foodPickerOpen, setFoodPickerOpen] = useState(false);
 
   const missing = missingFields(context.onboarding);
   const supportedFields = new Set([
@@ -592,11 +595,13 @@ export function OnboardingScreen({
   useEffect(() => {
     if (stage !== 'personalization' || foodQuery.trim().length < 2) {
       setFoodResults([]);
+      setFoodSearchError(null);
       return;
     }
     let active = true;
     const timer = setTimeout(() => {
       setFoodSearching(true);
+      setFoodSearchError(null);
       nutritionService
         .searchFoods({ q: foodQuery.trim(), limit: 8 })
         .then(results => {
@@ -604,6 +609,7 @@ export function OnboardingScreen({
         })
         .catch(() => {
           if (active) setFoodResults([]);
+          if (active) setFoodSearchError('Không thể tải danh sách món. Vui lòng thử lại.');
         })
         .finally(() => {
           if (active) setFoodSearching(false);
@@ -1173,6 +1179,30 @@ export function OnboardingScreen({
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
+              <Card style={styles.foodPreferenceCard}>
+                <Text style={styles.cardTitle}>{t('Sở thích món ăn')}</Text>
+                <Text style={styles.paragraph}>
+                  {t('Chọn món bạn thích hoặc không muốn được gợi ý. Bạn có thể thay đổi lựa chọn này sau trong hồ sơ.')}
+                </Text>
+                <Button
+                  fullWidth
+                  onPress={() => setFoodPickerOpen(true)}
+                  variant="secondary"
+                >
+                  {foodPreferences.length ? t('Chỉnh sửa món đã chọn') : t('Chọn món ăn')}
+                </Button>
+                {foodPreferences.length ? (
+                  <View style={styles.selectedFoodSummary}>
+                    <Text style={styles.optionDescription}>
+                      {foodPreferences.length} {t('món đã chọn')}
+                    </Text>
+                    <Text style={styles.selectedFoodNames} numberOfLines={2}>
+                      {foodPreferences.map(item => item.food_name_vi).join(', ')}
+                    </Text>
+                  </View>
+                ) : null}
+              </Card>
+              <View style={styles.hiddenFoodEditor}>
               <Card style={styles.fieldCard}>
                 <Text style={styles.cardTitle}>{t('Món ăn của bạn')}</Text>
                 <Text style={styles.paragraph}>
@@ -1234,6 +1264,7 @@ export function OnboardingScreen({
                   </View>
                 ) : null}
               </Card>
+              </View>
               {foodPreferences.length > 0 ? (
                 <Card style={styles.fieldCard}>
                   <Text style={styles.cardTitle}>{t('Đã chọn')}</Text>
@@ -1363,6 +1394,21 @@ export function OnboardingScreen({
             )}
           </View>
         </View>
+        <FoodPreferenceModal
+          error={foodSearchError}
+          onAddCustom={addCustomFoodPreference}
+          onClose={() => setFoodPickerOpen(false)}
+          onQueryChange={setFoodQuery}
+          onSave={() => setFoodPickerOpen(false)}
+          onToggle={toggleFoodPreference}
+          preferences={foodPreferences}
+          query={foodQuery}
+          results={foodResults}
+          saving={saving}
+          searching={foodSearching}
+          t={t}
+          visible={foodPickerOpen}
+        />
         <Modal
           visible={selectedMetric !== null}
           transparent
@@ -1520,6 +1566,10 @@ const styles = StyleSheet.create({
   },
   checkmark: { color: colors.surface, fontSize: 14, fontWeight: '800' },
   fieldCard: { gap: spacing.md, padding: spacing.md },
+  foodPreferenceCard: { gap: spacing.md, padding: spacing.md },
+  selectedFoodSummary: { gap: spacing.xs, paddingTop: spacing.sm },
+  selectedFoodNames: { color: colors.text, fontSize: 13, lineHeight: 19 },
+  hiddenFoodEditor: { display: 'none' },
   cardTitle: { color: colors.text, fontSize: 16, fontWeight: '700' },
   fieldGroup: { gap: spacing.sm },
   fieldLabel: { color: colors.text, fontSize: 14, fontWeight: '600' },

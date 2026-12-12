@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
+  Easing,
+  LogBox,
   StatusBar,
   StyleSheet,
   Text,
@@ -22,10 +24,15 @@ import { ForgotPasswordScreen } from './src/features/auth/screens/ForgotPassword
 import { ResetPasswordScreen } from './src/features/auth/screens/ResetPasswordScreen';
 import { authService } from './src/features/auth/services/auth.service';
 import { SplashScreen } from './src/features/auth/screens/SplashScreen';
+import { BrandLogo } from './src/features/auth/components/BrandLogo';
 import { OnboardingScreen } from './src/features/onboarding/screens/OnboardingScreen';
 import { MainLayout } from './src/navigation/MainLayout';
 import { TOKEN_KEYS } from './src/core/config';
 import { tokenStorage } from './src/core/api/token-storage';
+
+if (__DEV__) {
+  LogBox.ignoreAllLogs(true);
+}
 
 function localDateKey(date = new Date()) {
   const year = date.getFullYear();
@@ -33,6 +40,10 @@ function localDateKey(date = new Date()) {
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 }
+
+type LogoLayout = { x: number; y: number; width: number; height: number };
+const SPLASH_LOGO_SIZE = 112;
+const LOGIN_LOGO_SIZE = 52;
 
 function requiresOnboarding(context: OnboardingContext): boolean {
   return (
@@ -84,6 +95,15 @@ function AppContent() {
   const [recoveryEmail, setRecoveryEmail] = useState('');
   const [recoveryOtp, setRecoveryOtp] = useState('');
   const transition = useRef(new Animated.Value(1)).current;
+  const logoScaleProgress = useRef(new Animated.Value(0)).current;
+  const logoMoveProgress = useRef(new Animated.Value(0)).current;
+  const morphOverlayOpacity = useRef(new Animated.Value(1)).current;
+  const morphStarted = useRef(false);
+  const [splashLogoLayout, setSplashLogoLayout] = useState<LogoLayout | null>(null);
+  const [loginLogoLayout, setLoginLogoLayout] = useState<LogoLayout | null>(null);
+  const [isLogoMorphing, setIsLogoMorphing] = useState(false);
+  const [isSplashExiting, setIsSplashExiting] = useState(false);
+  const [sharedLogoActive, setSharedLogoActive] = useState(true);
 
   useEffect(() => {
     if (user?.setting?.locale === 'vi' || user?.setting?.locale === 'en') {
@@ -111,10 +131,11 @@ function AppContent() {
       duration: 260,
       useNativeDriver: true,
     }).start(() => {
-      transition.setValue(1);
+      transition.setValue(0);
       setScreen('checking');
       void restoreSession().then(async user => {
         if (user) {
+          setSharedLogoActive(false);
           setOnboardingUser(user);
           setAccountLabel(
             user.profile?.full_name?.trim() || user.email || t('tài khoản này'),
@@ -125,18 +146,70 @@ function AppContent() {
             await routeAuthenticatedUser(user);
           } else {
             await tokenStorage.set(promptKey, localDateKey());
+            transition.setValue(1);
             setScreen('resume');
           }
         } else {
           setOnboardingUser(null);
+          transition.setValue(0);
+          logoScaleProgress.setValue(0);
+          logoMoveProgress.setValue(0);
+          morphOverlayOpacity.setValue(1);
+          morphStarted.current = false;
+          setSharedLogoActive(true);
+          setShowMorphLogo(true);
+          setIsLogoMorphing(true);
+          setIsSplashExiting(true);
           setScreen('login');
         }
       });
     });
-  }, [restoreSession, routeAuthenticatedUser, t, transition]);
+  }, [logoMoveProgress, logoScaleProgress, morphOverlayOpacity, restoreSession, routeAuthenticatedUser, t, transition]);
+
+  const [showMorphLogo, setShowMorphLogo] = useState(false);
+
+  const handleLoginLogoLayout = useCallback((layout: LogoLayout) => {
+    setLoginLogoLayout(layout);
+  }, []);
+
+  useEffect(() => {
+    // Đợi overlay đã mount rồi mới chạy để người dùng thấy đủ từ scale = 1.
+    if (!isSplashExiting || !showMorphLogo || !isLogoMorphing || morphStarted.current || !splashLogoLayout || !loginLogoLayout) {
+      return;
+    }
+
+    morphStarted.current = true;
+    Animated.parallel([
+      Animated.timing(logoScaleProgress, {
+        toValue: 1,
+        duration: 560,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(logoMoveProgress, {
+        toValue: 1,
+        duration: 560,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      setIsLogoMorphing(false);
+      Animated.parallel([
+        Animated.timing(transition, {
+          toValue: 1,
+          duration: 220,
+          easing: Easing.out(Easing.cubic),
+          useNativeDriver: true,
+        }),
+      ]).start(() => {
+        setIsSplashExiting(false);
+      });
+    });
+  }, [isLogoMorphing, isSplashExiting, loginLogoLayout, logoMoveProgress, logoScaleProgress, morphOverlayOpacity, showMorphLogo, splashLogoLayout, transition]);
 
   const useAnotherAccount = useCallback(async () => {
     await logout();
+    setSharedLogoActive(false);
     setOnboardingUser(null);
     setOnboardingContext(null);
     setSetupError(null);
@@ -144,6 +217,7 @@ function AppContent() {
   }, [logout]);
 
   const handleAuthenticated = useCallback(async () => {
+    setSharedLogoActive(false);
     const user = await restoreSession(true);
     if (user) {
       await routeAuthenticatedUser(user);
@@ -153,11 +227,37 @@ function AppContent() {
     }
   }, [restoreSession, routeAuthenticatedUser, t]);
 
+  const morphLogoTranslateX = splashLogoLayout && loginLogoLayout
+    ? logoMoveProgress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [
+          0,
+          loginLogoLayout.x + loginLogoLayout.width / 2 - (splashLogoLayout.x + splashLogoLayout.width / 2),
+        ],
+      })
+    : 0;
+  const morphLogoTranslateY = splashLogoLayout && loginLogoLayout
+    ? logoMoveProgress.interpolate({
+        inputRange: [0, 1],
+        outputRange: [
+          0,
+          loginLogoLayout.y + loginLogoLayout.height / 2 - (splashLogoLayout.y + splashLogoLayout.height / 2),
+        ],
+      })
+    : 0;
+  const morphLogoScale = splashLogoLayout && loginLogoLayout
+    ? logoScaleProgress.interpolate({
+        inputRange: [0, 1],
+        // Kích thước visual cố định của design: 112px ở Splash → 52px ở Login.
+        // Không dùng width đo runtime vì frame trong ScrollView có thể trả về giá trị
+        // đã bị ảnh hưởng bởi margin/transform và làm logo phóng đại.
+        outputRange: [1, LOGIN_LOGO_SIZE / SPLASH_LOGO_SIZE],
+      })
+    : 1;
+
   return (
     <View style={styles.container}>
-      {screen === 'splash' ? (
-        <SplashScreen onFinished={showLogin} />
-      ) : screen === 'checking' ? (
+      {screen === 'splash' ? null : screen === 'checking' ? (
         <View style={styles.checking}>
           <ActivityIndicator color={colors.primary} />
         </View>
@@ -252,6 +352,9 @@ function AppContent() {
             onAuthenticated={handleAuthenticated}
             onForgotPassword={() => setScreen('forgotPassword')}
             onRegister={() => setScreen('register')}
+            transition={transition}
+            hideLogoDuringMorph={sharedLogoActive && Boolean(splashLogoLayout)}
+            onLogoLayout={handleLoginLogoLayout}
           />
           <ResumeSessionModal
             accountLabel={accountLabel}
@@ -278,13 +381,45 @@ function AppContent() {
           }}
         />
       )}
+      {sharedLogoActive && splashLogoLayout ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.morphLogo,
+            {
+              opacity: 1,
+              left: splashLogoLayout.x,
+              top: splashLogoLayout.y,
+              transform: [
+                { translateX: morphLogoTranslateX },
+                { translateY: morphLogoTranslateY },
+              ],
+            },
+          ]}
+        >
+          <Animated.View style={{ transform: [{ scale: morphLogoScale }] }}>
+            <BrandLogo size={112} />
+          </Animated.View>
+        </Animated.View>
+      ) : null}
+      <View pointerEvents="none" style={styles.splashOverlay}>
+        <SplashScreen
+          active={screen === 'splash' || isSplashExiting}
+          hideLogo={sharedLogoActive && Boolean(splashLogoLayout)}
+          isExiting={isSplashExiting}
+          onFinished={showLogin}
+          onLogoLayout={setSplashLogoLayout}
+        />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, position: 'relative' },
   screenLayer: { flex: 1 },
+  splashOverlay: { ...StyleSheet.absoluteFill, zIndex: 10 },
+  morphLogo: { position: 'absolute', width: SPLASH_LOGO_SIZE, height: SPLASH_LOGO_SIZE, zIndex: 20 },
   checking: {
     flex: 1,
     alignItems: 'center',

@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { ElementRef } from 'react';
 import {
   Alert as NativeAlert,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -28,15 +30,22 @@ export interface LoginScreenProps {
   onAuthenticated?: () => void | Promise<void>;
   onForgotPassword?: () => void;
   onRegister?: () => void;
+  transition?: Animated.Value;
+  hideLogoDuringMorph?: boolean;
+  onLogoLayout?: (layout: { x: number; y: number; width: number; height: number }) => void;
 }
 
 export function LoginScreen({
   onAuthenticated,
   onForgotPassword,
   onRegister,
+  transition,
+  hideLogoDuringMorph = false,
+  onLogoLayout,
 }: LoginScreenProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const logoFrameRef = useRef<ElementRef<typeof View>>(null);
   const { t } = useTranslation();
   const { login, loading, error } = useEmailLogin();
   const {
@@ -45,6 +54,13 @@ export function LoginScreen({
     error: googleError,
   } = useGoogleLogin();
   const isLoading = loading || googleLoading;
+  const reportLogoLayout = () => {
+    requestAnimationFrame(() => {
+      logoFrameRef.current?.measureInWindow((x, y, width, height) => {
+        onLogoLayout?.({ x, y, width, height });
+      });
+    });
+  };
 
   const handleLogin = async () => {
     const tokens = await login(email, password);
@@ -68,7 +84,11 @@ export function LoginScreen({
           showsVerticalScrollIndicator={false}
         >
           <View>
-            <BrandLogo size={52} style={styles.brandMark} />
+            <View ref={logoFrameRef} onLayout={reportLogoLayout} style={styles.logoFrame}>
+              <Animated.View style={{ opacity: hideLogoDuringMorph ? 0 : 1 }}>
+                <BrandLogo size={52} style={styles.brandMark} />
+              </Animated.View>
+            </View>
             <Text style={styles.title}>{t('Đăng nhập')}</Text>
 
             <Form style={styles.form}>
@@ -210,6 +230,12 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   brandMark: {
+    marginBottom: 0,
+  },
+  logoFrame: {
+    width: 52,
+    height: 52,
+    alignSelf: 'flex-start',
     marginBottom: spacing.md,
   },
   form: {
