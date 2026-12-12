@@ -7,7 +7,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Screen, colors, radii, spacing } from '../../../components';
+import { colors, radii, spacing } from '../../../components';
+import { AuthLayout } from '../../../layouts';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import { BrandLogo } from '../components/BrandLogo';
 
@@ -145,7 +146,7 @@ export function SplashScreen({ onFinished }: SplashScreenProps) {
   });
 
   return (
-    <Screen style={styles.screen}>
+    <AuthLayout>
       <View style={styles.content}>
         <View style={styles.brandStage}>
           <Animated.View
@@ -188,7 +189,7 @@ export function SplashScreen({ onFinished }: SplashScreenProps) {
           </Text>
         </View>
       </View>
-    </Screen>
+    </AuthLayout>
   );
 }
 

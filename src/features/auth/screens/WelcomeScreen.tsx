@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 import { HeartPulse } from 'lucide-react-native';
-import { Button, Screen, colors, radii, spacing } from '../../../components';
+import { Button, colors, radii, spacing } from '../../../components';
+import { AuthLayout } from '../../../layouts';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 
 export interface WelcomeScreenProps {
@@ -10,7 +11,7 @@ export interface WelcomeScreenProps {
 export function WelcomeScreen({ onContinue }: WelcomeScreenProps) {
   const { t } = useTranslation();
   return (
-    <Screen style={styles.screen}>
+    <AuthLayout>
       <View style={styles.content}>
         <View style={styles.brand}>
           <View style={styles.logo}>
@@ -30,7 +31,7 @@ export function WelcomeScreen({ onContinue }: WelcomeScreenProps) {
           {t('Bắt đầu')}
         </Button>
       </View>
-    </Screen>
+    </AuthLayout>
   );
 }
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
-import { Alert, Button, Screen, colors } from '../../../components';
+import { Alert, Button, colors } from '../../../components';
+import { AuthLayout } from '../../../layouts';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 
 export interface OtpVerificationScreenProps {
@@ -42,7 +43,7 @@ export function OtpVerificationScreen({
   };
 
   return (
-    <Screen className="flex-1 bg-[#F8FAF8]">
+    <AuthLayout>
       <View className="flex-1 px-6 pt-4">
         <Pressable accessibilityRole="button" accessibilityLabel={t('Quay lại')} onPress={onBack} className="h-11 w-11 justify-center">
           <ChevronLeft color={colors.primary} size={24} />
@@ -82,6 +83,6 @@ export function OtpVerificationScreen({
           </Text>
         </Pressable>
       </View>
-    </Screen>
+    </AuthLayout>
   );
 }

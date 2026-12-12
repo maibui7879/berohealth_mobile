@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
-import { Alert, Button, Screen, TextField, colors, spacing } from '../../../components';
+import { Alert, Button, TextField, colors, spacing } from '../../../components';
+import { AuthLayout } from '../../../layouts';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import { authService } from '../services/auth.service';
 
@@ -38,7 +39,7 @@ export function ResetPasswordScreen({
   };
 
   return (
-    <Screen style={styles.screen}>
+    <AuthLayout>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.keyboard}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <Pressable accessibilityRole="button" accessibilityLabel={t('Quay lại')} onPress={onBack} style={styles.backButton}>
@@ -53,7 +54,7 @@ export function ResetPasswordScreen({
           </Button>
         </ScrollView>
       </KeyboardAvoidingView>
-    </Screen>
+    </AuthLayout>
   );
 }
 

@@ -13,7 +13,6 @@ import {
   Alert,
   Button,
   Form,
-  Screen,
   TextField,
   colors,
   spacing,
@@ -21,6 +20,7 @@ import {
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import { authService } from '../services/auth.service';
 import { BrandLogo } from '../components/BrandLogo';
+import { AuthLayout } from '../../../layouts';
 import { useGoogleLogin } from '../hooks/useGoogleLogin';
 import type { RegisterRequestOtpInput } from '../../../core/services';
 
@@ -89,7 +89,7 @@ export function RegisterScreen({
   };
 
   return (
-    <Screen style={styles.screen}>
+    <AuthLayout>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboard}
@@ -201,7 +201,7 @@ export function RegisterScreen({
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
-    </Screen>
+    </AuthLayout>
   );
 }
 

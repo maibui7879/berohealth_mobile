@@ -14,7 +14,6 @@ import {
   Button,
   Card,
   ProgressBar,
-  Screen,
   TextField,
   colors,
   radii,
@@ -35,6 +34,7 @@ import {
 } from '../../../core/services';
 import { nutritionService, type FoodCatalogItem } from '../../../core/services';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
+import { OnboardingLayout } from '../../../layouts';
 
 const MODULES: Array<{
   value: WellnessModule;
@@ -897,7 +897,7 @@ export function OnboardingScreen({
       style={styles.keyboardAvoiding}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <Screen style={styles.screen}>
+      <OnboardingLayout>
         <View style={styles.container}>
           <View style={styles.header}>
             {stage !== 'consent' && stage !== 'modules' ? (
@@ -1414,7 +1414,7 @@ export function OnboardingScreen({
             ) : null}
           </View>
         </Modal>
-      </Screen>
+      </OnboardingLayout>
     </KeyboardAvoidingView>
   );
 }

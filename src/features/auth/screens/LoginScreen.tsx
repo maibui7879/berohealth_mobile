@@ -14,7 +14,6 @@ import {
   Alert,
   Button,
   Form,
-  Screen,
   TextField,
   colors,
   spacing,
@@ -23,6 +22,7 @@ import { useEmailLogin } from '../hooks/useEmailLogin';
 import { useGoogleLogin } from '../hooks/useGoogleLogin';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import { BrandLogo } from '../components/BrandLogo';
+import { AuthLayout } from '../../../layouts';
 
 export interface LoginScreenProps {
   onAuthenticated?: () => void | Promise<void>;
@@ -57,7 +57,7 @@ export function LoginScreen({
   };
 
   return (
-    <Screen style={styles.screen}>
+    <AuthLayout>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.keyboard}
@@ -185,7 +185,7 @@ export function LoginScreen({
           </Pressable>
         </ScrollView>
       </KeyboardAvoidingView>
-    </Screen>
+    </AuthLayout>
   );
 }
 

@@ -6,3 +6,4 @@ export * from './nutrition.service';
 export * from './ai.service';
 export * from './session.service';
 export * from './wellness.service';
+export * from './notification.service';
