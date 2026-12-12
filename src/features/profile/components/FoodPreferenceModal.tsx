@@ -139,6 +139,22 @@ export function FoodPreferenceModal({
         </View>
         {searching ? <Text style={styles.emptyText}>{t('Đang tìm món...')}</Text> : null}
         {error ? <Text style={styles.searchError}>{t(error)}</Text> : null}
+        {preferences.length ? (
+          <View className="mt-3 gap-2 border-b border-[#E3E7E3] pb-4">
+            <View className="flex-row items-center justify-between">
+              <Text className="text-sm font-bold text-[#24312B]">{t('Đã chọn')}</Text>
+              <Text className="text-xs text-[#667085]">{preferences.length} {t('món')}</Text>
+            </View>
+            <View className="flex-row flex-wrap gap-2">
+              {preferences.map(item => (
+                <View key={item.id} className={`flex-row items-center gap-1 rounded-lg px-3 py-2 ${item.preference === 'LIKE' ? 'bg-[#EEF6F0]' : 'bg-[#F8EDEC]'}`}>
+                  <Text className="max-w-[190px] text-xs font-semibold text-[#24312B]" numberOfLines={1}>{item.food_name_vi}</Text>
+                  <Text className={`text-[11px] font-bold ${item.preference === 'LIKE' ? 'text-[#226B4D]' : 'text-[#B42318]'}`}>{item.preference === 'LIKE' ? '♥' : '×'}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        ) : null}
         {results.map(food => {
           const preference = preferences.find(item => item.food_id === food.id)?.preference;
           const name = food.display_name_vi || food.food_name_vi;
@@ -177,7 +193,7 @@ export function FoodPreferenceModal({
             </View>
           </View>
         ) : null}
-        {preferences.map(item => (
+        {preferences.slice(0, 0).map(item => (
           <View key={item.id} style={styles.selectedRow}>
             <Text style={styles.foodName}>{item.food_name_vi}</Text>
             <Text style={styles.badge}>{item.preference === 'LIKE' ? t('Thích') : t('Không thích')}</Text>

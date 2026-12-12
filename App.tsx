@@ -24,6 +24,15 @@ import { authService } from './src/features/auth/services/auth.service';
 import { SplashScreen } from './src/features/auth/screens/SplashScreen';
 import { OnboardingScreen } from './src/features/onboarding/screens/OnboardingScreen';
 import { MainLayout } from './src/navigation/MainLayout';
+import { TOKEN_KEYS } from './src/core/config';
+import { tokenStorage } from './src/core/api/token-storage';
+
+function localDateKey(date = new Date()) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 function requiresOnboarding(context: OnboardingContext): boolean {
   return (
@@ -82,6 +91,20 @@ function AppContent() {
     }
   }, [setLocale, user?.id, user?.setting?.locale]);
 
+  const routeAuthenticatedUser = useCallback(async (authenticatedUser: CurrentUser) => {
+    setOnboardingUser(authenticatedUser);
+    setScreen('checking');
+    setSetupError(null);
+    try {
+      const context = await sessionService.loadOnboardingContext();
+      setOnboardingContext(context);
+      setScreen(requiresOnboarding(context) ? 'onboarding' : 'main');
+    } catch (reason) {
+      setSetupError(reason instanceof Error ? reason.message : t('Không thể tải trạng thái thiết lập từ máy chủ.'));
+      setScreen('setup-error');
+    }
+  }, [t]);
+
   const showLogin = useCallback(() => {
     Animated.timing(transition, {
       toValue: 0,
@@ -90,20 +113,27 @@ function AppContent() {
     }).start(() => {
       transition.setValue(1);
       setScreen('checking');
-      void restoreSession().then(user => {
+      void restoreSession().then(async user => {
         if (user) {
           setOnboardingUser(user);
           setAccountLabel(
             user.profile?.full_name?.trim() || user.email || t('tài khoản này'),
           );
-          setScreen('resume');
+          const promptKey = `${TOKEN_KEYS.resumeSessionPromptDate}:${user.id ?? user.email ?? 'account'}`;
+          const alreadyPromptedToday = await tokenStorage.get(promptKey) === localDateKey();
+          if (alreadyPromptedToday) {
+            await routeAuthenticatedUser(user);
+          } else {
+            await tokenStorage.set(promptKey, localDateKey());
+            setScreen('resume');
+          }
         } else {
           setOnboardingUser(null);
           setScreen('login');
         }
       });
     });
-  }, [restoreSession, t, transition]);
+  }, [restoreSession, routeAuthenticatedUser, t, transition]);
 
   const useAnotherAccount = useCallback(async () => {
     await logout();
@@ -112,27 +142,6 @@ function AppContent() {
     setSetupError(null);
     setScreen('login');
   }, [logout]);
-
-  const routeAuthenticatedUser = useCallback(
-    async (user: CurrentUser) => {
-      setOnboardingUser(user);
-      setScreen('checking');
-      setSetupError(null);
-      try {
-        const context = await sessionService.loadOnboardingContext();
-        setOnboardingContext(context);
-        setScreen(requiresOnboarding(context) ? 'onboarding' : 'main');
-      } catch (reason) {
-        setSetupError(
-          reason instanceof Error
-            ? reason.message
-            : t('Không thể tải trạng thái thiết lập từ máy chủ.'),
-        );
-        setScreen('setup-error');
-      }
-    },
-    [t],
-  );
 
   const handleAuthenticated = useCallback(async () => {
     const user = await restoreSession(true);

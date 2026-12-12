@@ -13,6 +13,8 @@ import {
   HeartPulse,
   LogOut,
   Settings,
+  ThumbsDown,
+  ThumbsUp,
   UserRound,
 } from 'lucide-react-native';
 import {
@@ -113,13 +115,15 @@ function ProfileRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function PreferenceSummary({ label, items }: { label: string; items: string[] }) {
-  return (
-    <View className="gap-1">
-      <Text className="text-xs font-bold text-[#667085]">{label}</Text>
-      <Text className="text-sm leading-5 text-[#24312B]">{items.length ? items.join(', ') : '—'}</Text>
+function PreferenceSummary({ label, items, preference }: { label: string; items: string[]; preference: 'LIKE' | 'DISLIKE' }) {
+  const PreferenceIcon = preference === 'LIKE' ? ThumbsUp : ThumbsDown;
+  return <View className="gap-2">
+    <View className="flex-row items-center justify-between">
+      <View className="flex-row items-center gap-2"><PreferenceIcon size={17} color={preference === 'LIKE' ? colors.primary : colors.danger} strokeWidth={2.2} /><Text className="text-sm font-bold text-[#24312B]">{label}</Text></View>
+      <Text className="text-xs font-semibold text-[#667085]">{items.length}</Text>
     </View>
-  );
+    {items.length ? <View className="flex-row flex-wrap gap-2">{items.map(item => <View key={item} className={`rounded-lg px-3 py-2 ${preference === 'LIKE' ? 'bg-[#EEF6F0]' : 'bg-[#F8EDEC]'}`}><Text className="text-xs font-medium text-[#24312B]">{item}</Text></View>)}</View> : <Text className="text-xs text-[#667085]">{preference === 'LIKE' ? 'Chưa có món yêu thích' : 'Chưa có món không thích'}</Text>}
+  </View>;
 }
 
 export function ProfileScreen({
@@ -491,12 +495,14 @@ export function ProfileScreen({
             <>
               <PreferenceSummary
                 label={t('Thích')}
+                preference="LIKE"
                 items={foodPreferences
                   .filter(item => item.preference === 'LIKE')
                   .map(item => item.food_name_vi)}
               />
               <PreferenceSummary
                 label={t('Không thích')}
+                preference="DISLIKE"
                 items={foodPreferences
                   .filter(item => item.preference === 'DISLIKE')
                   .map(item => item.food_name_vi)}
@@ -507,14 +513,6 @@ export function ProfileScreen({
               {t('Chưa có tùy chọn cá nhân hóa.')}
             </Text>
           )}
-          <Button
-            accessibilityLabel={t('Chỉnh sửa sở thích món ăn')}
-            fullWidth
-            onPress={() => setFoodPreferenceOpen(true)}
-            variant="secondary"
-          >
-            {t('Chỉnh sửa sở thích món ăn')}
-          </Button>
         </Card>
 
         <View className="mt-2 gap-3">

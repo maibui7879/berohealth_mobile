@@ -10,4 +10,5 @@ export const TOKEN_KEYS = {
   accessToken: 'bero.access_token',
   refreshToken: 'bero.refresh_token',
   userId: 'bero.user_id',
+  resumeSessionPromptDate: 'bero.resume_session_prompt_date',
 } as const;
