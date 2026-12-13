@@ -36,9 +36,9 @@ export function ChangePasswordSection({ onChanged }: { onChanged: () => void }) 
   return (
     <Card style={styles.card}>
       <Text style={styles.title}>{t('Đổi mật khẩu')}</Text>
-      <TextField label={t('Mật khẩu hiện tại')} secureTextEntry value={currentPassword} onChangeText={setCurrentPassword} />
-      <TextField label={t('Mật khẩu mới')} secureTextEntry value={newPassword} onChangeText={setNewPassword} />
-      <TextField label={t('Xác nhận mật khẩu')} secureTextEntry value={confirmPassword} onChangeText={setConfirmPassword} />
+      <TextField label={t('Mật khẩu hiện tại')} placeholder={t('Nhập mật khẩu hiện tại')} secureTextEntry value={currentPassword} onChangeText={setCurrentPassword} />
+      <TextField label={t('Mật khẩu mới')} placeholder={t('Nhập mật khẩu mới')} secureTextEntry value={newPassword} onChangeText={setNewPassword} />
+      <TextField label={t('Xác nhận mật khẩu')} placeholder={t('Nhập lại mật khẩu mới')} secureTextEntry value={confirmPassword} onChangeText={setConfirmPassword} />
       {error ? <Alert message={error} tone="error" /> : null}
       <Button fullWidth loading={loading} onPress={submit}>{t('Đổi mật khẩu')}</Button>
     </Card>

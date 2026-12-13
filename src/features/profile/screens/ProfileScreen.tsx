@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Pressable,
   ScrollView,
   Text,
@@ -36,6 +35,7 @@ import { useTranslation } from '../../../core/i18n/I18nProvider';
 import type { LocalProfile } from '../services/local-profile.service';
 import { EditProfileModal, type ProfileEditSection } from '../components/EditProfileModal';
 import { FoodPreferenceModal } from '../components/FoodPreferenceModal';
+import { ProfileInfoGrid } from '../components/ProfileInfoGrid';
 
 const localProfileFrom = (user: CurrentUser | null): LocalProfile => ({
   full_name: user?.profile?.full_name ?? '',
@@ -96,8 +96,8 @@ function SectionHeading({
   return (
     <View className="flex-row items-center justify-between">
       <View className="flex-row items-center gap-3">
-        <Icon size={21} color={colors.primary} strokeWidth={2.2} />
-        <Text className="text-[17px] font-bold text-[#24312B]">{title}</Text>
+        <Icon size={21} color={colors.mutedText} strokeWidth={2} />
+        <Text className="text-[17px] font-semibold text-[#24312B]">{title}</Text>
       </View>
       {onEdit ? <Button accessibilityLabel={editLabel} onPress={onEdit} size="small" variant="text">{tStaticEdit}</Button> : null}
     </View>
@@ -106,20 +106,11 @@ function SectionHeading({
 
 const tStaticEdit = 'Chỉnh sửa';
 
-function ProfileRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View className="min-h-[47px] flex-row items-center justify-between gap-4 border-b border-[#E3E7E3]">
-      <Text className="text-sm text-[#667085]">{label}</Text>
-      <Text className="flex-1 text-right text-sm font-semibold text-[#24312B]">{value}</Text>
-    </View>
-  );
-}
-
 function PreferenceSummary({ label, items, preference }: { label: string; items: string[]; preference: 'LIKE' | 'DISLIKE' }) {
   const PreferenceIcon = preference === 'LIKE' ? ThumbsUp : ThumbsDown;
   return <View className="gap-2">
     <View className="flex-row items-center justify-between">
-      <View className="flex-row items-center gap-2"><PreferenceIcon size={17} color={preference === 'LIKE' ? colors.primary : colors.danger} strokeWidth={2.2} /><Text className="text-sm font-bold text-[#24312B]">{label}</Text></View>
+      <View className="flex-row items-center gap-2"><PreferenceIcon size={17} color={preference === 'LIKE' ? colors.primary : colors.danger} strokeWidth={2} /><Text className="text-sm font-semibold text-[#24312B]">{label}</Text></View>
       <Text className="text-xs font-semibold text-[#667085]">{items.length}</Text>
     </View>
     {items.length ? <View className="flex-row flex-wrap gap-2">{items.map(item => <View key={item} className={`rounded-lg px-3 py-2 ${preference === 'LIKE' ? 'bg-[#EEF6F0]' : 'bg-[#F8EDEC]'}`}><Text className="text-xs font-medium text-[#24312B]">{item}</Text></View>)}</View> : <Text className="text-xs text-[#667085]">{preference === 'LIKE' ? 'Chưa có món yêu thích' : 'Chưa có món không thích'}</Text>}
@@ -246,21 +237,29 @@ export function ProfileScreen({
     [user?.allergies],
   );
 
-  const profileCompletion = useMemo(() => {
-    const checks = [
-      localProfile.full_name,
-      localProfile.date_of_birth,
-      localProfile.gender,
-      localProfile.height_cm,
-      localProfile.current_weight_kg,
-      profile?.goal_type,
-      profile?.diet_type,
-      profile?.activity_level,
-      profile?.blood_type,
-      allergies.length > 0,
+  const profileProgress = useMemo(() => {
+    const sections: Array<{ section: ProfileEditSection; fields: Array<string | number | boolean | null | undefined> }> = [
+      {
+        section: 'personal',
+        fields: [localProfile.full_name, localProfile.date_of_birth, localProfile.gender, localProfile.height_cm, localProfile.current_weight_kg],
+      },
+      {
+        section: 'goals',
+        fields: [profile?.goal_type, profile?.diet_type, profile?.activity_level],
+      },
+      {
+        section: 'health',
+        fields: [profile?.blood_type, allergies.length > 0, profile?.medical_conditions?.length ? true : undefined],
+      },
     ];
-    return Math.round((checks.filter(Boolean).length / checks.length) * 100);
+    const total = sections.reduce((sum, item) => sum + item.fields.length, 0);
+    const completed = sections.reduce((sum, item) => sum + item.fields.filter(Boolean).length, 0);
+    return {
+      percent: Math.round((completed / total) * 100),
+      firstIncompleteSection: sections.find(item => item.fields.some(field => !field))?.section ?? 'personal',
+    };
   }, [allergies.length, localProfile, profile]);
+  const profileCompletion = profileProgress.percent;
 
   const startEditing = (section: ProfileEditSection) => {
     setDraft({ ...localProfile });
@@ -429,7 +428,7 @@ export function ProfileScreen({
             tone="error"
           />
         ) : null}
-        <Card className="gap-5 border-[#DCE9DF] bg-[#F1F7F2] p-5">
+        <Card className="gap-5 bg-white p-5">
           <View className="flex-row items-center gap-4">
           <View className="h-[58px] w-[58px] items-center justify-center rounded-full bg-[#226B4D]">
             <Text className="text-2xl font-extrabold text-white">
@@ -439,7 +438,7 @@ export function ProfileScreen({
             </Text>
           </View>
           <View className="flex-1 gap-1">
-            <Text className="text-lg font-extrabold text-[#24312B]">
+            <Text className="text-lg font-bold text-[#24312B]">
               {localProfile.full_name?.trim() ||
                 profile?.full_name ||
                 t('Người dùng Bero')}
@@ -458,36 +457,16 @@ export function ProfileScreen({
             </View>
             <Text className="text-xs leading-4 text-[#667085]">{profileCompletion < 100 ? t('Bổ sung thông tin để nhận gợi ý phù hợp hơn.') : t('Hồ sơ của bạn đã đầy đủ.')}</Text>
           </View>
-          {profileCompletion < 100 ? <Button fullWidth onPress={() => startEditing('personal')} variant="outline">{t('Hoàn thiện hồ sơ')}</Button> : null}
+          {profileCompletion < 100 ? <Button fullWidth onPress={() => startEditing(profileProgress.firstIncompleteSection)} variant="outline">{t('Hoàn thiện hồ sơ')}</Button> : null}
         </Card>
 
         <SectionHeading icon={UserRound} title={t('Thông tin cá nhân')} editLabel={t('Chỉnh sửa thông tin cá nhân')} onEdit={!loading ? () => startEditing('personal') : undefined} />
-        <Card padding="none" className="px-4">
-          <ProfileRow
-            label={t('Ngày sinh')}
-            value={displayValue(localProfile.date_of_birth?.slice(0, 10), t)}
-          />
-          <ProfileRow
-            label={t('Giới tính')}
-            value={profileLabel(localProfile.gender, t)}
-          />
-          <ProfileRow
-            label={t('Chiều cao')}
-            value={
-              localProfile.height_cm
-                ? `${localProfile.height_cm} cm`
-                : t('Chưa cập nhật')
-            }
-          />
-          <ProfileRow
-            label={t('Cân nặng')}
-            value={
-              localProfile.current_weight_kg
-                ? `${localProfile.current_weight_kg} kg`
-                : t('Chưa cập nhật')
-            }
-          />
-        </Card>
+        <View><ProfileInfoGrid items={[
+          { label: t('Ngày sinh'), value: displayValue(localProfile.date_of_birth?.slice(0, 10), t), icon: BookOpen },
+          { label: t('Giới tính'), value: profileLabel(localProfile.gender, t), icon: UserRound },
+          { label: t('Chiều cao'), value: localProfile.height_cm ? `${localProfile.height_cm} cm` : t('Chưa cập nhật'), icon: BarChart3 },
+          { label: t('Cân nặng'), value: localProfile.current_weight_kg ? `${localProfile.current_weight_kg} kg` : t('Chưa cập nhật'), icon: HeartPulse },
+        ]} /></View>
 
         <SectionHeading icon={BookOpen} title={t('Sở thích món ăn')} editLabel={t('Chỉnh sửa sở thích món ăn')} onEdit={() => setFoodPreferenceOpen(true)} />
         <Card className="gap-4 p-4">
@@ -517,25 +496,29 @@ export function ProfileScreen({
 
         <View className="mt-2 gap-3">
           <SectionHeading icon={BarChart3} title={t('Mục tiêu & lối sống')} />
-          <Card className="gap-3 p-4">
-            <ProfileRow label={t('Mục tiêu')} value={profileLabel(profile?.goal_type, t)} />
-            <ProfileRow label={t('Chế độ ăn')} value={profileLabel(profile?.diet_type, t)} />
-            <ProfileRow label={t('Mức độ vận động')} value={profileLabel(profile?.activity_level, t)} />
+          <View className="gap-3">
+            <ProfileInfoGrid items={[
+              { label: t('Mục tiêu'), value: profileLabel(profile?.goal_type, t), icon: BarChart3 },
+              { label: t('Chế độ ăn'), value: profileLabel(profile?.diet_type, t), icon: BookOpen },
+              { label: t('Mức độ vận động'), value: profileLabel(profile?.activity_level, t), icon: HeartPulse },
+            ]} />
             <Button accessibilityLabel={t('Chỉnh sửa mục tiêu và lối sống')} fullWidth onPress={() => startEditing('goals')} variant="secondary">{t('Chỉnh sửa mục tiêu')}</Button>
-          </Card>
+          </View>
           <SectionHeading icon={HeartPulse} title={t('Sức khỏe')} />
-          <Card className="gap-3 p-4">
-            <ProfileRow label={t('Dị ứng')} value={allergies.length ? allergies.join(', ') : t('Không có')} />
-            <ProfileRow label={t('Nhóm máu')} value={profile?.blood_type || t('Chưa cập nhật')} />
-            <ProfileRow label={t('Tình trạng sức khỏe')} value={profile?.medical_conditions?.length ? profile.medical_conditions.join(', ') : t('Chưa cập nhật')} />
+          <View className="gap-3">
+            <ProfileInfoGrid items={[
+              { label: t('Dị ứng'), value: allergies.length ? allergies.join(', ') : t('Không có'), icon: HeartPulse },
+              { label: t('Nhóm máu'), value: profile?.blood_type || t('Chưa cập nhật'), icon: UserRound },
+              { label: t('Tình trạng sức khỏe'), value: profile?.medical_conditions?.length ? profile.medical_conditions.join(', ') : t('Chưa cập nhật'), icon: BookOpen },
+            ]} />
             <Button accessibilityLabel={t('Chỉnh sửa thông tin sức khỏe')} fullWidth onPress={() => startEditing('health')} variant="secondary">{t('Chỉnh sửa sức khỏe')}</Button>
-          </Card>
+          </View>
         </View>
 
         <Pressable
           accessibilityRole="button"
           onPress={onOpenSettings}
-          className="min-h-14 flex-row items-center gap-4 rounded-[14px] border border-[#E3E7E3] bg-white px-4 active:opacity-75"
+          className="min-h-14 flex-row items-center gap-4 rounded-[14px] bg-white px-4 active:opacity-75"
         >
           <View className="h-[34px] w-[34px] items-center justify-center rounded-full bg-[#F1F7F2]">
             <Settings size={19} color={colors.primary} />

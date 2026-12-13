@@ -72,7 +72,7 @@ export function SplashScreen({ onFinished, onLogoLayout, isExiting = false, hide
       entrance.stop();
       entranceAnimation.current = null;
     };
-  }, [copyOpacity, copyTranslateY, isTest, logoOpacity, logoScale, onFinished, progress, reduceMotion, useNativeDriver]);
+  }, [copyOpacity, copyTranslateY, isExiting, isTest, logoOpacity, logoScale, onFinished, progress, reduceMotion, useNativeDriver]);
 
   useEffect(() => {
     if (!isExiting) return;

@@ -49,6 +49,7 @@ interface RequestOptions {
   auth?: boolean;
   retry?: boolean;
   signal?: AbortSignal;
+  timeoutMs?: number;
 }
 
 const REQUEST_TIMEOUT_MS = 12_000;
@@ -149,7 +150,7 @@ export async function apiRequest<T>(
     if (externalSignal.aborted) controller.abort();
     else externalSignal.addEventListener('abort', abortRequest, { once: true });
   }
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeoutId = setTimeout(() => controller.abort(), options.timeoutMs ?? REQUEST_TIMEOUT_MS);
   try {
     response = await fetch(joinUrl(path), {
       method,

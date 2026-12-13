@@ -39,7 +39,7 @@ export function LoginScreen({
   onAuthenticated,
   onForgotPassword,
   onRegister,
-  transition,
+  transition: _transition,
   hideLogoDuringMorph = false,
   onLogoLayout,
 }: LoginScreenProps) {

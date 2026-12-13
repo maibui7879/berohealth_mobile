@@ -57,7 +57,19 @@ export interface UserSettings {
   water_interval_mins?: number;
   remind_meals?: boolean;
   meal_times?: Record<string, string>;
+  schedule_preferences?: SchedulePreferences | null;
   locale?: 'vi' | 'en' | null;
+}
+
+export type WorkoutTimePreference = 'AUTO' | 'BEFORE_WORK' | 'LUNCH' | 'AFTER_WORK' | 'EVENING';
+
+export interface SchedulePreferences {
+  wake_time?: string;
+  sleep_time?: string;
+  work_start_time?: string | null;
+  work_end_time?: string | null;
+  work_days?: number[];
+  workout_preference?: WorkoutTimePreference;
 }
 
 export interface CurrentUser {
@@ -78,6 +90,10 @@ export interface UploadFile {
 export const usersService = {
   getMe: () => api.get<CurrentUser>('/users/me'),
   getSettings: () => api.get<UserSettings>('/users/settings'),
+  getSchedulePreferences: async () => {
+    const settings = await api.get<UserSettings>('/users/settings');
+    return settings.schedule_preferences ?? null;
+  },
   updateProfile: (dto: Partial<UserProfile>) =>
     api.put<CurrentUser>('/users/profile', dto),
   updateAllergies: (allergies: string[]) =>
@@ -90,6 +106,8 @@ export const usersService = {
     }),
   updateSettings: (dto: Partial<UserSettings>) =>
     api.put<UserSettings>('/users/settings', dto),
+  updateSchedulePreferences: (schedule_preferences: SchedulePreferences) =>
+    api.put<UserSettings>('/users/settings', { schedule_preferences }),
   updateLocale: (locale: 'vi' | 'en') =>
     api.put<UserSettings>('/users/settings/locale', { locale }),
   uploadAvatar: (file: UploadFile) => {

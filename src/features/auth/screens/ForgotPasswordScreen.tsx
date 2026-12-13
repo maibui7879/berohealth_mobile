@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 import { Alert, Button, TextField, colors, spacing } from '../../../components';
 import { AuthLayout } from '../../../layouts';

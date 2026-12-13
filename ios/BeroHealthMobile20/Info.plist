@@ -36,6 +36,10 @@
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
+	<key>NSCameraUsageDescription</key>
+	<string>BeroHealth cần camera để phân tích món ăn và ước tính dinh dưỡng.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>BeroHealth cần truy cập ảnh để bạn chọn ảnh món ăn.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

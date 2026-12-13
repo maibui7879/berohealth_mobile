@@ -84,8 +84,25 @@ export interface SuggestPlanDay {
     protein_g?: number | null;
     carbs_g?: number | null;
     fat_g?: number | null;
+    scheduled_time?: string;
   }>;
-  workout?: { activity?: string; duration_minutes?: number; note?: string };
+  workout?: {
+    activity?: string;
+    duration_minutes?: number;
+    note?: string;
+    scheduled_time?: string;
+    start_time?: string;
+    end_time?: string;
+    schedule_reason?: string;
+  };
+  is_workday?: boolean;
+  schedule?: Array<{
+    type: 'MEAL' | 'WORKOUT';
+    key: string;
+    title: string;
+    start_time: string;
+    end_time: string;
+  }>;
   tip?: string;
 }
 
@@ -110,6 +127,28 @@ export interface AiChatResponse {
   message?: string;
   reply?: string;
   [key: string]: unknown;
+}
+
+export interface AiMessage {
+  id: string;
+  conversation_id: string;
+  user_id: string;
+  role: 'user' | 'assistant' | 'system' | 'tool';
+  content: string;
+  created_at: string;
+}
+
+export interface AiConversation {
+  id: string;
+  user_id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AiConversationList {
+  items: AiConversation[];
+  total: number;
 }
 
 export type AiChatStreamEvent =
@@ -226,10 +265,18 @@ export const aiService = {
   },
   suggestMenu: (input: SuggestMenuInput = {}) =>
     api.post<SuggestMenuResult>('/ai/suggest-menu', input),
-  suggestPlan: (duration_days = 7) =>
-    api.post<SuggestPlanResult>('/ai/suggest-plan', { duration_days }),
+  suggestPlan: (input: number | SuggestPlanInput = 1) =>
+    apiRequest<SuggestPlanResult>('/ai/suggest-plan', {
+      method: 'POST',
+      body: typeof input === 'number' ? { duration_days: input } : input,
+      timeoutMs: 90000,
+    }),
   suggestPlanWith: (input: SuggestPlanInput = {}) =>
-    api.post<SuggestPlanResult>('/ai/suggest-plan', input),
+    apiRequest<SuggestPlanResult>('/ai/suggest-plan', {
+      method: 'POST',
+      body: input,
+      timeoutMs: 90000,
+    }),
   reviewDay: (input: ReviewDayInput) =>
     api.post<Record<string, unknown>>('/ai/review-day', input),
   chat: (input: AiChatInput) =>
@@ -237,9 +284,9 @@ export const aiService = {
   streamChat,
   retryChat: (conversationId: string) =>
     api.post<AiChatResponse>('/ai/chat/retry', { conversation_id: conversationId }),
-  listConversations: () => api.get<Record<string, unknown>[]>('/ai/conversations'),
+  listConversations: () => api.get<AiConversationList>('/ai/conversations'),
   getConversation: (id: string, limit = 50) =>
-    api.get<Record<string, unknown>>(
+    api.get<AiMessage[]>(
       `/ai/conversations/${encodeURIComponent(id)}?limit=${limit}`,
     ),
   deleteConversation: (id: string) =>

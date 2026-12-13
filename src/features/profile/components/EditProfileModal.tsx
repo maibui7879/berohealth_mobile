@@ -67,7 +67,7 @@ export function EditProfileModal({
       title={t(section === 'personal' ? 'Thông tin cá nhân' : section === 'goals' ? 'Mục tiêu & lối sống' : 'Sức khỏe')}
       visible={visible}>
       {section === 'personal' ? <>
-        <TextField label={t('Tên hiển thị')} value={draft.full_name ?? ''} onChangeText={value => onChange('full_name', value)} />
+        <TextField label={t('Tên hiển thị')} placeholder={t('Nhập tên hiển thị')} value={draft.full_name ?? ''} onChangeText={value => onChange('full_name', value)} />
         <TextField label={t('Ngày sinh')} placeholder="YYYY-MM-DD" value={draft.date_of_birth ?? ''} onChangeText={value => onChange('date_of_birth', value)} />
         {choiceGroup('Giới tính', 'gender')}
         <View className="flex-row gap-2">
@@ -83,9 +83,9 @@ export function EditProfileModal({
       {section === 'health' ? <>
         <TextField label={t('Dị ứng')} helperText={t('Nhập nhiều mục, cách nhau bằng dấu phẩy')} value={allergyDraft} onChangeText={onAllergiesChange} placeholder={t('Ví dụ: đậu phộng, sữa')} />
         <TextField label={t('Nhóm máu')} value={draft.blood_type ?? ''} onChangeText={value => onChange('blood_type', value)} placeholder="A+, O+, ..." />
-        <TextField label={t('Nghề nghiệp')} value={draft.occupation ?? ''} onChangeText={value => onChange('occupation', value)} />
-        <TextField label={t('Thói quen vận động')} value={draft.activity_habits ?? ''} onChangeText={value => onChange('activity_habits', value)} multiline className="min-h-[88px]" />
-        <TextField label={t('Tình trạng sức khỏe')} helperText={t('Nhập nhiều mục, cách nhau bằng dấu phẩy')} value={(draft.medical_conditions ?? []).join(', ')} onChangeText={value => onChange('medical_conditions', value.split(',').map(item => item.trim()).filter(Boolean))} multiline className="min-h-[88px]" />
+        <TextField label={t('Nghề nghiệp')} placeholder={t('Ví dụ: Nhân viên văn phòng')} value={draft.occupation ?? ''} onChangeText={value => onChange('occupation', value)} />
+        <TextField label={t('Thói quen vận động')} placeholder={t('Ví dụ: Đi bộ 30 phút mỗi ngày')} value={draft.activity_habits ?? ''} onChangeText={value => onChange('activity_habits', value)} multiline className="min-h-[88px]" />
+        <TextField label={t('Tình trạng sức khỏe')} placeholder={t('Ví dụ: đau dạ dày, hen suyễn')} helperText={t('Nhập nhiều mục, cách nhau bằng dấu phẩy')} value={(draft.medical_conditions ?? []).join(', ')} onChangeText={value => onChange('medical_conditions', value.split(',').map(item => item.trim()).filter(Boolean))} multiline className="min-h-[88px]" />
       </> : null}
     </AppModal>
   );

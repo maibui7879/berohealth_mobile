@@ -1,12 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import BotMessageSquare from 'lucide-react-native/icons/bot-message-square';
-import { aiService, type AiChatStreamEvent } from '../../../core/services';
+import { aiService, type AiChatStreamEvent, type AiConversation, type AiMessage } from '../../../core/services';
+import { ConversationSheet } from '../components';
 import { colors } from '../../../components';
 
-type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; error?: boolean };
+type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; error?: boolean };
+
+function formatMessageTime(value: string) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
 
 const thinkingLabels = [
   'Đang phân tích câu hỏi…',
@@ -62,7 +69,7 @@ function MessageBubble({ message, thinkingLabel }: { message: ChatMessage; think
   return (
     <View className={`mb-3 max-w-[86%] ${assistant ? 'self-start' : 'self-end'}`}>
       <View className={`rounded-2xl px-4 py-3 ${assistant ? 'rounded-tl-md border border-[#E3E7E3] bg-white' : 'rounded-tr-md bg-[#226B4D]'}`}>
-        {assistant ? <View className="mb-1 flex-row items-center gap-1"><BotMessageSquare size={14} color={colors.primary} /><Text className="text-xs font-bold text-[#226B4D]">Bero AI</Text></View> : null}
+        {assistant ? <View className="mb-1 flex-row items-center gap-1"><BotMessageSquare size={14} color={colors.mutedText} /><Text className="text-xs font-bold text-[#226B4D]">Bero AI</Text></View> : null}
         {assistant ? (
           message.content ? (
             <AssistantText content={message.content} />
@@ -74,11 +81,12 @@ function MessageBubble({ message, thinkingLabel }: { message: ChatMessage; think
           ) : null
         ) : <Text className="text-[15px] leading-6 text-white">{message.content}</Text>}
       </View>
+      <Text className={`mt-1 text-[11px] text-[#98A59D] ${assistant ? 'text-left' : 'text-right'}`}>{formatMessageTime(message.createdAt)}</Text>
     </View>
   );
 }
 
-export function ChatScreen({ onBack }: { onBack: () => void }) {
+export function ChatScreen({ onBack: _onBack, showConversations = false, onConversationsChange }: { onBack: () => void; showConversations?: boolean; onConversationsChange?: (visible: boolean) => void }) {
   const { top } = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string>();
@@ -87,10 +95,26 @@ export function ChatScreen({ onBack }: { onBack: () => void }) {
   const [loading, setLoading] = useState(false);
   const [thinkingLabel, setThinkingLabel] = useState(thinkingLabels[0]);
   const [error, setError] = useState<string | null>(null);
+  const [conversations, setConversations] = useState<AiConversation[]>([]);
+  const [conversationsLoading, setConversationsLoading] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const typingQueueRef = useRef<Array<{ id: string; text: string }>>([]);
   const typingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const loadConversations = useCallback(async () => {
+    setConversationsLoading(true);
+    try {
+      const result = await aiService.listConversations();
+      setConversations(result.items);
+    } catch {
+      setConversations([]);
+    } finally {
+      setConversationsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadConversations(); }, [loadConversations]);
 
   useEffect(() => {
     if (!loading) {
@@ -144,7 +168,8 @@ export function ChatScreen({ onBack }: { onBack: () => void }) {
     setLoading(true);
     const userId = `user-${Date.now()}`;
     const assistantId = `assistant-${Date.now()}`;
-    setMessages(current => [...current, { id: userId, role: 'user', content: text }, { id: assistantId, role: 'assistant', content: '' }]);
+    const createdAt = new Date().toISOString();
+    setMessages(current => [...current, { id: userId, role: 'user', content: text, createdAt }, { id: assistantId, role: 'assistant', content: '', createdAt }]);
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -169,8 +194,33 @@ export function ChatScreen({ onBack }: { onBack: () => void }) {
     } finally {
       abortRef.current = null;
       setLoading(false);
+      void loadConversations();
     }
   };
+
+  const openConversation = async (conversation: AiConversation) => {
+    if (loading) return;
+    setConversationsLoading(true);
+    try {
+      const history = await aiService.getConversation(conversation.id);
+      const visible = history.filter(item => item.role === 'user' || item.role === 'assistant');
+      setConversationId(conversation.id);
+      setMessages(visible.map((item: AiMessage) => ({ id: item.id, role: item.role as 'user' | 'assistant', content: item.content, createdAt: item.created_at })));
+      setSuggestions([]);
+      onConversationsChange?.(false);
+    } finally {
+      setConversationsLoading(false);
+    }
+  };
+
+  const deleteConversation = (conversation: AiConversation) => {
+    Alert.alert('Xóa cuộc trò chuyện?', 'Lịch sử cuộc trò chuyện này sẽ bị xóa.', [
+      { text: 'Hủy', style: 'cancel' },
+      { text: 'Xóa', style: 'destructive', onPress: () => { void (async () => { await aiService.deleteConversation(conversation.id); setConversations(items => items.filter(item => item.id !== conversation.id)); if (conversation.id === conversationId) { setConversationId(undefined); setMessages([]); } })(); } },
+    ]);
+  };
+
+  const startNewConversation = () => { setConversationId(undefined); setMessages([]); setSuggestions([]); setError(null); onConversationsChange?.(false); };
 
   return (
     <KeyboardAvoidingView
@@ -182,7 +232,7 @@ export function ChatScreen({ onBack }: { onBack: () => void }) {
         {messages.length === 0 ? (
           <View className="flex-1 items-center justify-center px-7">
             <View className="mb-4 h-16 w-16 items-center justify-center rounded-2xl bg-[#EEF6F0]"><BotMessageSquare size={30} color={colors.primary} /></View>
-            <Text className="text-center text-2xl font-extrabold text-[#24312B]">Xin chào, tôi là Bero AI</Text>
+            <Text className="text-center text-2xl font-bold text-[#24312B]">Xin chào, tôi là Bero AI</Text>
             <Text className="mt-2 text-center text-[15px] leading-6 text-[#667085]">Tôi có thể hỗ trợ bạn về dinh dưỡng, món ăn và kế hoạch vận động.</Text>
             <View className="mt-6 w-full gap-2">
               {['Hôm nay tôi nên ăn gì?', 'Gợi ý bữa ăn giàu đạm', 'Đánh giá tiến độ của tôi'].map(item => <Pressable key={item} onPress={() => void sendMessage(item)} className="rounded-xl border border-[#E3E7E3] bg-white px-4 py-3 active:bg-[#EEF6F0]"><Text className="text-sm font-medium text-[#226B4D]">{item}</Text></Pressable>)}
@@ -206,6 +256,7 @@ export function ChatScreen({ onBack }: { onBack: () => void }) {
           </Pressable>
         </View>
       </View>
+      <ConversationSheet visible={showConversations} items={conversations} loading={conversationsLoading} onClose={() => onConversationsChange?.(false)} onSelect={conversation => void openConversation(conversation)} onDelete={deleteConversation} onNew={startNewConversation} />
     </KeyboardAvoidingView>
   );
 }

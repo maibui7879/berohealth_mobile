@@ -142,7 +142,7 @@ export function FoodPreferenceModal({
         {preferences.length ? (
           <View className="mt-3 gap-2 border-b border-[#E3E7E3] pb-4">
             <View className="flex-row items-center justify-between">
-              <Text className="text-sm font-bold text-[#24312B]">{t('Đã chọn')}</Text>
+              <Text className="text-sm font-semibold text-[#24312B]">{t('Đã chọn')}</Text>
               <Text className="text-xs text-[#667085]">{preferences.length} {t('món')}</Text>
             </View>
             <View className="flex-row flex-wrap gap-2">
