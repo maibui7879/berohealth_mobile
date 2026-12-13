@@ -18,6 +18,12 @@ export interface MealItemInput {
   protein_g?: number | null;
   carbs_g?: number | null;
   fat_g?: number | null;
+  amount_unit?: string;
+  serving_count?: number | null;
+  serving_size?: number | null;
+  package_size?: number | null;
+  package_unit?: string | null;
+  kcal_scope?: string | null;
 }
 
 export interface CreateMealInput {
@@ -51,6 +57,12 @@ export interface MealItem {
   protein_g?: number | null;
   carbs_g?: number | null;
   fat_g?: number | null;
+  amount_unit?: string | null;
+  serving_count?: number | null;
+  serving_size?: number | null;
+  package_size?: number | null;
+  package_unit?: string | null;
+  kcal_scope?: string | null;
 }
 
 export interface DiaryMeal {

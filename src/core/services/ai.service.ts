@@ -10,6 +10,21 @@ export interface AnalyzeFoodInput {
   additional_info?: string;
 }
 
+export interface AnalyzeFoodItem {
+  food_name_vi: string;
+  food_name_en?: string | null;
+  estimated_weight_g?: number | null;
+  estimated_kcal: number;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  kcal_scope?: 'PORTION' | 'PER_SERVING' | 'PER_PACKAGE' | 'PER_100G' | 'PER_100ML' | string;
+  confidence?: number | null;
+  is_safe_for_user: boolean;
+  warnings: string[];
+  ingredients: { name: string; is_allergen: boolean }[];
+}
+
 export interface AnalyzeFoodResult {
   food_name_vi: string;
   food_name_en: string;
@@ -21,6 +36,12 @@ export interface AnalyzeFoodResult {
   is_safe_for_user: boolean;
   warnings: string[];
   ingredients: { name: string; is_allergen: boolean }[];
+  items?: AnalyzeFoodItem[];
+  total_kcal?: number;
+  package_size?: number | null;
+  package_unit?: string | null;
+  servings_per_package?: number | null;
+  kcal_scope?: string | null;
 }
 
 export interface SuggestMenuInput {
