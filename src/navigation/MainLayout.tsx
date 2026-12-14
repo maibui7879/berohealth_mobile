@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LayoutAnimation, Platform, Text, UIManager, View } from 'react-native';
 import { useTranslation } from '../core/i18n/I18nProvider';
 import { ChatScreen } from '../features/chat/screens';
@@ -26,11 +26,15 @@ export function MainLayout({
   onLogout,
   onOpenChat,
   onOpenNotifications,
+  openNotifications = false,
+  onNotificationsOpened,
   unreadNotificationCount = 0,
 }: {
   onLogout: () => void;
   onOpenChat?: () => void;
   onOpenNotifications?: () => void;
+  openNotifications?: boolean;
+  onNotificationsOpened?: () => void;
   unreadNotificationCount?: number;
 }) {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
@@ -40,6 +44,11 @@ export function MainLayout({
   const [showConversations, setShowConversations] = useState(false);
   const { t } = useTranslation();
   const notifications = useNotifications();
+  useEffect(() => {
+    if (!openNotifications) return;
+    setShowNotifications(true);
+    onNotificationsOpened?.();
+  }, [onNotificationsOpened, openNotifications]);
   const actions = {
     onChat: onOpenChat ?? (() => setShowChat(true)),
     onNotifications: onOpenNotifications ?? (() => setShowNotifications(true)),

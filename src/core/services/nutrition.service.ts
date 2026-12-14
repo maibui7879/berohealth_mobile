@@ -116,6 +116,150 @@ export interface NutritionPlanInput {
   items: unknown[];
 }
 
+export type PlanStatus = 'ACTIVE' | 'COMPLETED' | 'ABANDONED';
+
+export interface PlanMealStateSummary {
+  planned_items: number;
+  checked_in_items: number;
+  not_eaten_items: number;
+  pending_items: number;
+}
+
+export interface PlanMacroSummary {
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  macros_complete: boolean;
+}
+
+export interface PlanMealStateResponse {
+  plan_id: string;
+  date: string;
+  meal_index: number;
+  meal_type: MealType;
+  status: 'NOT_STARTED' | 'IN_PROGRESS' | 'OPEN' | 'FINISHED' | 'SKIPPED';
+  finished_at: string | null;
+  summary: PlanMealStateSummary;
+  planned: { kcal: number | null } & PlanMacroSummary;
+  actual: { kcal: number } & PlanMacroSummary;
+  can_reopen: boolean;
+}
+
+export interface PlanWorkoutStateResponse {
+  plan_id: string;
+  date: string;
+  workout_index: number;
+  workout: Record<string, unknown>;
+  status: 'PLANNED' | 'COMPLETED' | 'SKIPPED';
+  workout_id: string | null;
+  completed_at: string | null;
+  skipped_at: string | null;
+}
+
+export interface PlanCheckInMealResponse {
+  checked_in: true;
+  nutrition_source: 'PLAN_PORTION_ESTIMATE';
+  meal: MealResponse;
+}
+
+export interface PlanDailySummary {
+  id: string;
+  plan_id: string;
+  date: string;
+  status: 'FINALIZED';
+  meal_summary: {
+    planned: number;
+    finished: number;
+    skipped: number;
+    in_progress: number;
+    completion_percent: number;
+  };
+  workout_summary: {
+    planned: number;
+    completed: number;
+    skipped: number;
+    completion_percent: number;
+  };
+  nutrition_summary: {
+    planned_kcal: number;
+    actual_kcal: number;
+    burned_kcal: number;
+    protein_g: number;
+    carbs_g: number;
+    fat_g: number;
+  };
+  finalized_at: string;
+  notification_sent_at?: string | null;
+}
+
+export interface PlanAdherenceResponse {
+  date: string;
+  plan_id: string;
+  plan_day: NutritionPlanDay;
+  planned: Record<string, unknown>;
+  actual: Record<string, unknown>;
+  scores: {
+    kcal: number | null;
+    workout: number | null;
+    water: number | null;
+    overall: number | null;
+  };
+  verdict: 'NO_DATA' | 'ON_TRACK' | 'SLIGHTLY_OFF' | 'OFF_TRACK';
+}
+
+export type ReplanStrategy = 'KEEP_DAILY_TARGET' | 'MILD_ADJUSTMENT' | 'EXTEND';
+
+export interface ReplanPreviewInput {
+  date: string;
+  from_meal_index: number;
+  strategy: ReplanStrategy;
+  extend_days?: number;
+  replan_workout?: boolean;
+}
+
+export interface ReplanChange {
+  date: string;
+  meal_index: number;
+}
+
+export interface ReplanWorkoutChange {
+  date: string;
+  before: Record<string, unknown>;
+  after: Record<string, unknown>;
+}
+
+export interface ReplanPreviewResponse {
+  preview_id: string;
+  expires_at: string;
+  plan_id: string;
+  applied: false;
+  items: NutritionPlanDay[];
+  date_to: string;
+  goal_snapshot: Record<string, unknown>;
+  summary: {
+    strategy: ReplanStrategy;
+    target_kcal: number;
+    observed_excess_kcal: number;
+    estimated_reduction_kcal: number;
+    changed_meals: ReplanChange[];
+    workout_replan_requested: boolean;
+    workout_replanned: boolean;
+    changed_workouts: ReplanWorkoutChange[];
+    workout_burned_kcal: number;
+    calorie_model: string;
+  };
+  warnings: string[];
+}
+
+export interface ReplanApplyResponse {
+  applied: true;
+  already_applied?: boolean;
+  plan_id: string;
+  preview_id: string;
+  items?: NutritionPlanDay[];
+  date_to?: string;
+}
+
 export interface PlanScheduleEntry {
   type: 'MEAL' | 'WORKOUT';
   key: string;
@@ -144,9 +288,8 @@ export interface NutritionPlan {
   date_from: string;
   date_to: string;
   title?: string | null;
-  status?: string;
+  status?: PlanStatus;
   items?: NutritionPlanDay[];
-  [key: string]: unknown;
 }
 
 export interface FoodCatalogItem {
@@ -169,6 +312,26 @@ export interface FoodSearchQuery {
   signal?: AbortSignal;
 }
 
+export interface FoodSubmissionInput {
+  food_name_vi: string;
+  food_name_en?: string;
+  kcal_100g?: number;
+  protein_100g?: number;
+  carbs_100g?: number;
+  fat_100g?: number;
+  image_url?: string;
+  note?: string;
+}
+
+export interface FoodSubmission extends FoodSubmissionInput {
+  id: string;
+  user_id: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  reviewer_id?: string | null;
+  created_at: string;
+  reviewed_at?: string | null;
+}
+
 export const nutritionService = {
   searchFoods: (query: FoodSearchQuery) => {
     const params = new URLSearchParams({ q: query.q });
@@ -181,6 +344,10 @@ export const nutritionService = {
   },
   getFood: (id: string) =>
     api.get<FoodCatalogItem>(`/foods/${encodeURIComponent(id)}`),
+  submitFoodForReview: (dto: FoodSubmissionInput) =>
+    api.post<{ message: string; submission: FoodSubmission }>('/foods/submissions', dto),
+  listMyFoodSubmissions: () =>
+    api.get<FoodSubmission[]>('/foods/submissions/mine'),
   createMeal: (dto: CreateMealInput) =>
     api.post<MealResponse>('/nutrition/meals', dto),
   updateMeal: (id: string, dto: UpdateMealInput) =>
@@ -239,8 +406,8 @@ export const nutritionService = {
   },
   getPlan: (id: string) =>
     api.get<NutritionPlan>(`/nutrition/plans/${encodeURIComponent(id)}`),
-  updatePlan: (id: string, dto: Record<string, unknown>) =>
-    api.patch<Record<string, unknown>>(
+  updatePlan: (id: string, dto: { title?: string; status?: PlanStatus }) =>
+    api.patch<{ message: string; plan: NutritionPlan }>(
       `/nutrition/plans/${encodeURIComponent(id)}`,
       dto,
     ),
@@ -254,12 +421,12 @@ export const nutritionService = {
     if (query?.limit !== undefined) params.set('limit', String(query.limit));
     if (query?.offset !== undefined) params.set('offset', String(query.offset));
     const suffix = params.toString();
-    return api.get<Record<string, unknown>[]>(
+    return api.get<{ items: NutritionPlan[]; total: number }>(
       `/nutrition/plans/templates${suffix ? `?${suffix}` : ''}`,
     );
   },
   clonePlanTemplate: (id: string, dto: { start_date: string }) =>
-    api.post<Record<string, unknown>>(
+    api.post<{ message: string; plan: NutritionPlan }>(
       `/nutrition/plans/templates/${encodeURIComponent(id)}/clone`,
       dto,
     ),
@@ -267,18 +434,18 @@ export const nutritionService = {
     id: string,
     dto: { title?: string; cover_emoji?: string } = {},
   ) =>
-    api.post<Record<string, unknown>>(
+    api.post<{ message: string; plan: NutritionPlan }>(
       `/nutrition/plans/${encodeURIComponent(id)}/publish`,
       dto,
     ),
   getActiveAdherence: (date?: string) =>
-    api.get<Record<string, unknown>>(
+    api.get<PlanAdherenceResponse>(
       `/nutrition/plans/active/adherence${
         date ? `?date=${encodeURIComponent(date)}` : ''
       }`,
     ),
   getPlanAdherence: (id: string, date?: string) =>
-    api.get<Record<string, unknown>>(
+    api.get<PlanAdherenceResponse>(
       `/nutrition/plans/${encodeURIComponent(id)}/adherence${
         date ? `?date=${encodeURIComponent(date)}` : ''
       }`,
@@ -287,17 +454,17 @@ export const nutritionService = {
     id: string,
     dto: { date: string; meal_index: number; skip?: boolean },
   ) =>
-    api.post<Record<string, unknown>>(
+    api.post<PlanMealStateResponse>(
       `/nutrition/plans/${encodeURIComponent(id)}/meals/finish`,
       dto,
     ),
   reopenPlanMeal: (id: string, dto: { date: string; meal_index: number }) =>
-    api.post<Record<string, unknown>>(
+    api.post<PlanMealStateResponse>(
       `/nutrition/plans/${encodeURIComponent(id)}/meals/reopen`,
       dto,
     ),
   getPlanMealState: (id: string, date: string, mealIndex: number) =>
-    api.get<Record<string, unknown>>(
+    api.get<PlanMealStateResponse>(
       `/nutrition/plans/${encodeURIComponent(
         id,
       )}/meals/state?date=${encodeURIComponent(date)}&meal_index=${mealIndex}`,
@@ -311,17 +478,35 @@ export const nutritionService = {
       weight_g: number;
     },
   ) =>
-    api.post<Record<string, unknown>>(
+    api.post<PlanCheckInMealResponse>(
       `/nutrition/plans/${encodeURIComponent(id)}/check-ins`,
       dto,
     ),
-  replanPreview: (id: string, dto: Record<string, unknown>) =>
-    api.post<Record<string, unknown>>(
+  checkInPlanWorkout: (id: string, dto: { date: string; workout_index: number; duration_minutes?: number; burned_kcal?: number }) =>
+    api.post<PlanWorkoutStateResponse>(
+      `/nutrition/plans/${encodeURIComponent(id)}/workouts/check-in`,
+      dto,
+    ),
+  reopenPlanWorkout: (id: string, dto: { date: string; workout_index: number }) =>
+    api.post<PlanWorkoutStateResponse>(
+      `/nutrition/plans/${encodeURIComponent(id)}/workouts/reopen`,
+      dto,
+    ),
+  getPlanWorkoutState: (id: string, date: string, workoutIndex: number) =>
+    api.get<PlanWorkoutStateResponse>(
+      `/nutrition/plans/${encodeURIComponent(id)}/workouts/state?date=${encodeURIComponent(date)}&workout_index=${workoutIndex}`,
+    ),
+  getPlanDailySummary: (id: string, date: string) =>
+    api.get<PlanDailySummary | null>(
+      `/nutrition/plans/${encodeURIComponent(id)}/daily-summary?date=${encodeURIComponent(date)}`,
+    ),
+  replanPreview: (id: string, dto: ReplanPreviewInput) =>
+    api.post<ReplanPreviewResponse>(
       `/nutrition/plans/${encodeURIComponent(id)}/replan-preview`,
       dto,
     ),
   replanApply: (id: string, preview_id: string) =>
-    api.post<Record<string, unknown>>(
+    api.post<ReplanApplyResponse>(
       `/nutrition/plans/${encodeURIComponent(id)}/replan-apply`,
       { preview_id: preview_id },
     ),

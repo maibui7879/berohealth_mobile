@@ -7,3 +7,5 @@ export * from './ai.service';
 export * from './session.service';
 export * from './wellness.service';
 export * from './notification.service';
+export * from './admin.service';
+export * from './food-submission.service';

@@ -6,6 +6,7 @@ export type NotificationType =
   | 'REPORT_ACTIONED'
   | 'GOAL_COMPLETED'
   | 'REMINDER'
+  | 'DAILY_PLAN_SUMMARY'
   | 'SYSTEM';
 
 export interface NotificationData {

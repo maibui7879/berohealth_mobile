@@ -8,6 +8,7 @@ const notificationMeta: Record<AppNotification['type'], { Icon: LucideIcon; colo
   REPORT_ACTIONED: { Icon: CircleCheck, color: '#247653', background: '#E8F4ED' },
   GOAL_COMPLETED: { Icon: CircleCheck, color: '#246B8A', background: '#E8F2F7' },
   REMINDER: { Icon: Info, color: '#8B5E34', background: '#F8F0E7' },
+  DAILY_PLAN_SUMMARY: { Icon: CircleCheck, color: '#247653', background: '#E8F4ED' },
   SYSTEM: { Icon: Info, color: '#5F6F82', background: '#EEF1F3' },
 };
 

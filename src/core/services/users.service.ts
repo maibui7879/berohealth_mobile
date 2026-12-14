@@ -75,6 +75,7 @@ export interface SchedulePreferences {
 export interface CurrentUser {
   id?: string;
   email?: string;
+  role?: 'USER' | 'ADMIN';
   profile?: UserProfile | null;
   setting?: UserSettings | null;
   allergies?: { allergen_name: string }[] | string[];

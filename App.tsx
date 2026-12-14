@@ -29,6 +29,13 @@ import { OnboardingScreen } from './src/features/onboarding/screens/OnboardingSc
 import { MainLayout } from './src/navigation/MainLayout';
 import { TOKEN_KEYS } from './src/core/config';
 import { tokenStorage } from './src/core/api/token-storage';
+import {
+  registerBackgroundPushHandler,
+  registerNotificationOpenHandlers,
+  registerPushNotifications,
+} from './src/core/notifications/push';
+
+registerBackgroundPushHandler();
 
 if (__DEV__) {
   LogBox.ignoreAllLogs(true);
@@ -104,6 +111,28 @@ function AppContent() {
   const [isLogoMorphing, setIsLogoMorphing] = useState(false);
   const [isSplashExiting, setIsSplashExiting] = useState(false);
   const [sharedLogoActive, setSharedLogoActive] = useState(true);
+  const [openNotificationsOnMain, setOpenNotificationsOnMain] = useState(false);
+
+  useEffect(() => {
+    if (!user?.id) return undefined;
+    let disposePush: (() => void) | undefined;
+    void registerPushNotifications()
+      .then(dispose => {
+        disposePush = dispose;
+      })
+      .catch(error => {
+        if (__DEV__) console.warn('Push notification setup failed', error);
+      });
+    const disposeOpenHandlers = registerNotificationOpenHandlers(route => {
+      if (route === 'notifications' || route === '/notifications') {
+        setOpenNotificationsOnMain(true);
+      }
+    });
+    return () => {
+      disposePush?.();
+      disposeOpenHandlers();
+    };
+  }, [user?.id]);
 
   useEffect(() => {
     if (user?.setting?.locale === 'vi' || user?.setting?.locale === 'en') {
@@ -376,6 +405,9 @@ function AppContent() {
         />
       ) : (
         <MainLayout
+          onOpenNotifications={() => setOpenNotificationsOnMain(true)}
+          openNotifications={openNotificationsOnMain}
+          onNotificationsOpened={() => setOpenNotificationsOnMain(false)}
           onLogout={() => {
             void logout().then(() => setScreen('login'));
           }}
