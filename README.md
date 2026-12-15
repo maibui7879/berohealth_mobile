@@ -1,5 +1,26 @@
 This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
 
+## Quy ước màu thương hiệu
+
+Bảng màu dùng chung của ứng dụng được khai báo tại [`src/components/theme.ts`](src/components/theme.ts):
+
+```ts
+primary: '#226B4D'
+primaryPressed: '#18573D'
+primaryTint: '#EEF6F0'
+text: '#24312B'
+mutedText: '#667085'
+surface: '#FFFFFF'
+background: '#F8FAF8'
+border: '#E3E7E3'
+danger: '#B42318'
+dangerTint: '#FDECEC'
+```
+
+Khi xây dựng hoặc chỉnh sửa giao diện, ưu tiên import `colors` từ `src/components/theme.ts` thay vì khai báo mã màu trực tiếp trong màn hình/component. NativeWind hiện được cấu hình tại [`tailwind.config.js`](tailwind.config.js), nhưng palette thương hiệu chưa được khai báo riêng trong Tailwind.
+
+Hiện một số màn hình vẫn còn sử dụng màu hardcode trong `className` như `#348568`, `#286B53` và `#EEF6F0`. Các màu này cần được gom dần về `theme.ts` để toàn bộ ứng dụng chỉ có một nguồn màu thống nhất.
+
 # Getting Started
 
 > **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
