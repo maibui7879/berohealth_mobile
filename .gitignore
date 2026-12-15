@@ -46,8 +46,7 @@ yarn-error.log
 .env.*
 !.env.example
 
-# Firebase app configuration
-android/app/google-services.json
+
 
 # fastlane
 #
