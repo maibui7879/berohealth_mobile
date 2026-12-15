@@ -8,6 +8,7 @@ import { NotificationScreen } from '../features/notifications/screens';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import { ScanScreen } from '../features/scan/screens';
+import { ScheduleScreen } from '../features/schedule/screens';
 import {
   ChatLayout,
   HomeLayout,
@@ -38,6 +39,7 @@ export function MainLayout({
   unreadNotificationCount?: number;
 }) {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
+  const [showScan, setShowScan] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -60,14 +62,14 @@ export function MainLayout({
     ? t('Thông báo')
     : t(
         activeTab === 'home'
-          ? 'Trang chủ'
+          ? 'Hôm nay'
           : activeTab === 'diary'
           ? 'Nhật ký'
-          : activeTab === 'scan'
+          : showScan
           ? 'Quét món ăn'
-          : activeTab === 'stats'
-          ? 'Thống kê'
-          : 'Hồ sơ',
+          : activeTab === 'plans'
+          ? 'Kế hoạch'
+          : 'Cá nhân',
       );
   const content = showChat ? (
     <ChatScreen
@@ -79,6 +81,8 @@ export function MainLayout({
     <SettingsScreen onPasswordChanged={onLogout} />
   ) : showNotifications ? (
     <NotificationScreen state={notifications} />
+  ) : showScan ? (
+    <ScanScreen />
   ) : activeTab === 'profile' ? (
     <ProfileScreen
       onLogout={onLogout}
@@ -86,8 +90,8 @@ export function MainLayout({
     />
   ) : activeTab === 'diary' ? (
     <DiaryScreen />
-  ) : activeTab === 'scan' ? (
-    <ScanScreen />
+  ) : activeTab === 'plans' ? (
+    <ScheduleScreen />
   ) : (
     <View className="flex-1 justify-center px-6">
       <Text className="text-3xl font-bold text-[#24312B]">{title}</Text>
@@ -95,17 +99,14 @@ export function MainLayout({
   );
 
   const handleTabChange = (tab: MainTab) => {
-    if (showChat || showSettings || showNotifications || tab === activeTab) {
-      setShowChat(false);
-      setShowSettings(false);
-      setShowNotifications(false);
-      setShowConversations(false);
-      return;
-    }
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setShowChat(false);
+    setShowSettings(false);
+    setShowNotifications(false);
+    setShowConversations(false);
+    setShowScan(false);
     setActiveTab(tab);
   };
-
   return (
     <View className="flex-1 bg-[#F8FAF8]">
       <View className="flex-1">
@@ -128,18 +129,26 @@ export function MainLayout({
           >
             {content}
           </StandardLayout>
-        ) : activeTab === 'home' ? (
+        ) : activeTab === 'home' && !showScan ? (
           <HomeLayout title={title} actions={actions}>
             {content}
           </HomeLayout>
         ) : (
-          <StandardLayout title={title} actions={actions}>
+          <StandardLayout
+            title={showScan ? t('Quét món ăn') : title}
+            actions={actions}
+            onBack={showScan ? () => setShowScan(false) : undefined}
+          >
             {content}
           </StandardLayout>
         )}
       </View>
       {!showSettings && !showChat && !showNotifications ? (
-        <BottomNavigation activeTab={activeTab} onChange={handleTabChange} />
+        <BottomNavigation
+          activeTab={showScan ? null : activeTab}
+          onChange={handleTabChange}
+          onScan={() => setShowScan(true)}
+        />
       ) : null}
     </View>
   );

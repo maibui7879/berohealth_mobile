@@ -1,44 +1,95 @@
-import { BarChart3, BookOpen, Camera, House, User, type LucideIcon } from 'lucide-react-native';
+import {
+  BookOpen,
+  CalendarDays,
+  Camera,
+  House,
+  User,
+  type LucideIcon,
+} from 'lucide-react-native';
 import { Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../../components';
+import { useTranslation } from '../../core/i18n/I18nProvider';
 
-export type MainTab = 'home' | 'diary' | 'scan' | 'stats' | 'profile';
+export type MainTab = 'home' | 'plans' | 'diary' | 'profile';
 const tabs: Array<{ key: MainTab; label: string; icon: LucideIcon }> = [
-  { key: 'home', label: 'Trang chủ', icon: House }, { key: 'diary', label: 'Nhật ký', icon: BookOpen }, { key: 'scan', label: 'Quét món ăn', icon: Camera }, { key: 'stats', label: 'Thống kê', icon: BarChart3 }, { key: 'profile', label: 'Hồ sơ', icon: User },
+  { key: 'home', label: 'Hôm nay', icon: House },
+  { key: 'plans', label: 'Kế hoạch', icon: CalendarDays },
+  { key: 'diary', label: 'Nhật ký', icon: BookOpen },
+  { key: 'profile', label: 'Cá nhân', icon: User },
 ];
 
-export function BottomNavigation({ activeTab, onChange }: { activeTab: MainTab; onChange: (tab: MainTab) => void }) {
+export function BottomNavigation({
+  activeTab,
+  onChange,
+  onScan,
+}: {
+  activeTab: MainTab | null;
+  onChange: (tab: MainTab) => void;
+  onScan: () => void;
+}) {
+  const { t } = useTranslation();
   return (
-    <SafeAreaView edges={['bottom']} className="border-t border-[#E3E7E3] bg-white px-3">
-      <View className="h-[62px] flex-row items-center justify-between">
-        {tabs.map(tab => {
+    <SafeAreaView
+      edges={['bottom']}
+      className="border-t border-[#E3E7E3] bg-white px-2"
+    >
+      <View className="h-[72px] flex-row items-center">
+        {tabs.map((tab, index) => {
           const active = activeTab === tab.key;
           const Icon = tab.icon;
-          const scan = tab.key === 'scan';
-
           return (
-            <Pressable
+            <View
               key={tab.key}
-              accessibilityLabel={tab.label}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              onPress={() => onChange(tab.key)}
-              className={`relative h-[56px] flex-1 items-center justify-center rounded-xl active:opacity-70 ${active && !scan ? 'bg-[#EEF6F0]' : ''}`}
+              className={`flex-1 ${index === 2 ? 'ml-[76px]' : ''}`}
             >
-              {scan ? (
-                <View className="absolute -top-7 h-[56px] w-[56px] items-center justify-center rounded-full border-4 border-[#F8FAF8] bg-[#226B4D]">
-                  <Icon size={24} color={colors.surface} strokeWidth={2} />
-                </View>
-              ) : (
-                <Icon size={23} color={active ? colors.primary : colors.mutedText} strokeWidth={2} />
-              )}
-              <Text className={`${scan ? 'mt-7' : 'mt-1'} text-[10px] ${active ? 'font-bold text-[#226B4D]' : 'font-medium text-[#667085]'}`}>
-                {tab.label}
-              </Text>
-            </Pressable>
+              <Pressable
+                accessibilityLabel={t(tab.label)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                onPress={() => onChange(tab.key)}
+                className={`h-[56px] items-center justify-center rounded-2xl active:opacity-70 ${
+                  active ? 'bg-[#E8F3EC]' : ''
+                }`}
+              >
+                <Icon
+                  size={23}
+                  color={active ? colors.primary : colors.mutedText}
+                  strokeWidth={active ? 2.6 : 1.8}
+                />
+                <Text
+                  numberOfLines={1}
+                  className={`mt-1 text-[11px] ${
+                    active
+                      ? 'font-bold text-[#226B4D]'
+                      : 'font-medium text-[#667085]'
+                  }`}
+                >
+                  {t(tab.label)}
+                </Text>
+                {active ? (
+                  <View className="absolute bottom-0 h-[3px] w-5 rounded-full bg-[#226B4D]" />
+                ) : null}
+              </Pressable>
+            </View>
           );
         })}
+        <View
+          pointerEvents="box-none"
+          className="absolute inset-x-0 bottom-2 items-center"
+        >
+          <Pressable
+            accessibilityLabel={t('Chụp ảnh quét món ăn')}
+            accessibilityRole="button"
+            onPress={onScan}
+            className="h-[64px] w-[64px] items-center justify-center rounded-full border-4 border-[#F8FAF8] bg-[#226B4D] active:opacity-70"
+          >
+            <Camera size={27} color={colors.surface} strokeWidth={2.2} />
+          </Pressable>
+          <Text className="mt-0.5 text-[10px] font-semibold text-[#226B4D]">
+            {t('Chụp ảnh')}
+          </Text>
+        </View>
       </View>
     </SafeAreaView>
   );
