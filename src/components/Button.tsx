@@ -3,11 +3,12 @@ import {
   ActivityIndicator,
   Pressable,
   Text,
+  View,
   type PressableProps,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
-import { borders, colors, layout, radii, typography } from './theme';
+import { colors } from './theme';
 
 export type ButtonVariant =
   | 'primary'
@@ -22,6 +23,7 @@ export interface ButtonProps
   children: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  startIcon?: ReactNode;
   loading?: boolean;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -31,6 +33,7 @@ export function Button({
   children,
   variant = 'primary',
   size = 'medium',
+  startIcon,
   loading = false,
   disabled = false,
   fullWidth = false,
@@ -39,13 +42,19 @@ export function Button({
   ...pressableProps
 }: ButtonProps) {
   const isDisabled = disabled || loading;
-  const backgroundColor = {
-    primary: colors.primary,
-    secondary: colors.primaryTint,
-    outline: colors.surface,
-    text: 'transparent',
-    danger: colors.danger,
+  const variantClass = {
+    primary: 'bg-brand-primary active:bg-brand-primaryPressed',
+    secondary: 'bg-brand-primaryTint',
+    outline: 'border border-brand-border bg-brand-surface',
+    text: 'bg-transparent',
+    danger: 'bg-brand-danger',
   }[variant];
+  const textClass =
+    variant === 'primary'
+      ? 'text-brand-onPrimary'
+      : variant === 'danger'
+      ? 'text-brand-onDanger'
+      : 'text-brand-primary';
   const textColor =
     variant === 'primary'
       ? colors.onPrimary
@@ -73,33 +82,27 @@ export function Button({
         disabled: isDisabled,
         busy: loading,
       }}
-      className={`${className ?? ''} ${
+      className={`${
         fullWidth ? 'self-stretch' : ''
-      } items-center justify-center ${sizeClass}`}
-      style={({ pressed }) => [
-        {
-          minWidth: layout.minTouchTarget,
-          borderRadius: size === 'small' ? radii.sm : radii.md,
-          borderWidth: variant === 'outline' ? borders.thin : 0,
-          borderColor: colors.border,
-          backgroundColor:
-            pressed && variant === 'primary'
-              ? colors.primaryPressed
-              : backgroundColor,
-          opacity: isDisabled ? 0.55 : 1,
-        },
-        style,
-      ]}
+      } min-w-ui-minTouchTarget items-center justify-center py-ui-sm ${
+        size === 'small' ? 'rounded-ui-sm' : 'rounded-ui-md'
+      } ${variantClass} ${sizeClass} ${isDisabled ? 'opacity-[0.55]' : ''} ${
+        className ?? ''
+      }`}
+      style={style}
     >
       {loading ? (
         <ActivityIndicator color={textColor} />
       ) : (
-        <Text
-          className="text-center"
-          style={[typography.labelLg, { color: textColor }]}
+        <View
+          pointerEvents="none"
+          className="max-w-full flex-row items-center justify-center gap-ui-xs"
         >
-          {children}
-        </Text>
+          {startIcon}
+          <Text className={`shrink text-center text-ui-labelLg ${textClass}`}>
+            {children}
+          </Text>
+        </View>
       )}
     </Pressable>
   );
