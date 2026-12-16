@@ -7,10 +7,9 @@ import {
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
-import { colors, spacing } from './theme';
+import { colors, spacing, typography } from './theme';
 
-export interface FormProps
-  extends PropsWithChildren<Omit<ViewProps, 'style'>> {
+export interface FormProps extends PropsWithChildren<Omit<ViewProps, 'style'>> {
   gap?: number;
   style?: StyleProp<ViewStyle>;
 }
@@ -62,12 +61,11 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.text,
-    fontSize: 16,
-    fontWeight: '700',
+    ...typography.titleMd,
   },
   description: {
     color: colors.mutedText,
-    fontSize: 14,
+    ...typography.bodyMd,
   },
   fields: {
     gap: spacing.md,

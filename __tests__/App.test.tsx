@@ -4,27 +4,14 @@
 
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
-jest.mock('lucide-react-native', () => {
-  const ReactActual = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  const Icon = () => ReactActual.createElement(View);
-  return {
-    ArrowRight: Icon,
-    BarChart3: Icon,
-    BookOpen: Icon,
-    CalendarDays: Icon,
-    Camera: Icon,
-    ChevronLeft: Icon,
-    CircleCheck: Icon,
-    CircleX: Icon,
-    HeartPulse: Icon,
-    House: Icon,
-    Info: Icon,
-    TriangleAlert: Icon,
-    User: Icon,
-    X: Icon,
-  };
-});
+
+// Jest has no native notification services. Keep the app and UI components real.
+jest.mock('@react-native-firebase/messaging', () => () => ({
+  setBackgroundMessageHandler: jest.fn(),
+}));
+jest.mock('@notifee/react-native', () =>
+  require('@notifee/react-native/jest-mock'),
+);
 
 jest.mock('../src/features/auth/hooks/useGoogleLogin', () => ({
   useGoogleLogin: jest.fn(),

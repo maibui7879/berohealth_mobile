@@ -1,11 +1,24 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Text, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import { colors } from './theme';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
+import { borders, colors, layout, radii, typography } from './theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'text' | 'danger';
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'outline'
+  | 'text'
+  | 'danger';
 export type ButtonSize = 'small' | 'medium' | 'large';
 
-export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
+export interface ButtonProps
+  extends Omit<PressableProps, 'children' | 'style'> {
   children: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
@@ -26,24 +39,68 @@ export function Button({
   ...pressableProps
 }: ButtonProps) {
   const isDisabled = disabled || loading;
-  const variantClass = {
-    primary: 'bg-[#226B4D]',
-    secondary: 'bg-[#EEF6F0]',
-    outline: 'border border-[#E3E7E3] bg-white',
-    text: 'border-transparent bg-transparent',
-    danger: 'bg-[#B42318]',
+  const backgroundColor = {
+    primary: colors.primary,
+    secondary: colors.primaryTint,
+    outline: colors.surface,
+    text: 'transparent',
+    danger: colors.danger,
   }[variant];
-  const textClass = variant === 'primary' || variant === 'danger' ? 'text-white' : 'text-[#226B4D]';
-  const sizeClass = size === 'small' ? 'min-h-9 px-4' : size === 'large' ? 'min-h-[54px] px-6' : 'min-h-12 px-4';
+  const textColor =
+    variant === 'primary'
+      ? colors.onPrimary
+      : variant === 'danger'
+      ? colors.onDanger
+      : colors.primary;
+  const sizeClass =
+    size === 'small'
+      ? 'min-h-ui-minTouchTarget px-ui-md'
+      : size === 'large'
+      ? 'min-h-ui-buttonLargeHeight px-ui-lg'
+      : 'min-h-ui-buttonMediumHeight px-ui-md';
 
   return (
     <Pressable
       {...pressableProps}
       accessibilityRole="button"
+      accessibilityLabel={
+        pressableProps.accessibilityLabel ??
+        (typeof children === 'string' ? children : undefined)
+      }
       disabled={isDisabled}
-      className={`${className ?? ''} ${fullWidth ? 'self-stretch' : ''} items-center justify-center rounded-[14px] ${variantClass} ${sizeClass} ${isDisabled ? 'opacity-55' : ''}`}
-      style={style}>
-      {loading ? <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? colors.surface : colors.primary} /> : <Text className={`text-center font-semibold ${size === 'small' ? 'text-sm' : 'text-base'} ${textClass}`}>{children}</Text>}
+      accessibilityState={{
+        ...pressableProps.accessibilityState,
+        disabled: isDisabled,
+        busy: loading,
+      }}
+      className={`${className ?? ''} ${
+        fullWidth ? 'self-stretch' : ''
+      } items-center justify-center ${sizeClass}`}
+      style={({ pressed }) => [
+        {
+          minWidth: layout.minTouchTarget,
+          borderRadius: size === 'small' ? radii.sm : radii.md,
+          borderWidth: variant === 'outline' ? borders.thin : 0,
+          borderColor: colors.border,
+          backgroundColor:
+            pressed && variant === 'primary'
+              ? colors.primaryPressed
+              : backgroundColor,
+          opacity: isDisabled ? 0.55 : 1,
+        },
+        style,
+      ]}
+    >
+      {loading ? (
+        <ActivityIndicator color={textColor} />
+      ) : (
+        <Text
+          className="text-center"
+          style={[typography.labelLg, { color: textColor }]}
+        >
+          {children}
+        </Text>
+      )}
     </Pressable>
   );
 }
