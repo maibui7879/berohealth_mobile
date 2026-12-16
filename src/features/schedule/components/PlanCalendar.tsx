@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { Button, Card, colors } from '../../../components';
@@ -138,6 +138,9 @@ export function PlanCalendar({
 }: CalendarProps) {
   const [weekDate, setWeekDate] = useState(selectedDate);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    setWeekDate(selectedDate);
+  }, [selectedDate]);
   const month = fromDate(weekDate);
   const dates = useMemo(() => weekOf(weekDate), [weekDate]);
   const select = (date: string) => {

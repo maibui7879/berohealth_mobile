@@ -170,8 +170,9 @@ export function ScheduleScreen({
         hasActivePlan={!!schedule.activePlan}
         onBack={() => navigate('main')}
         onEditProfile={onEditProfile}
-        onApplied={() => {
+        onApplied={startDate => {
           setViewedPlan(null);
+          setSelectedDate(startDate);
           reload();
           navigate('main');
         }}
@@ -279,14 +280,14 @@ export function ScheduleScreen({
                 </Button>
               </View>
             </Card>
-            <PlanCalendar
-              key={plan.id}
-              selectedDate={selectedDate}
-              today={today}
-              onSelectDate={setSelectedDate}
-            />
           </>
         ) : null}
+        <PlanCalendar
+          key={plan?.id ?? 'no-plan'}
+          selectedDate={selectedDate}
+          today={today}
+          onSelectDate={setSelectedDate}
+        />
         {!loading && !error && (!plan || outsidePlan) ? (
           <View className="flex-row rounded-ui-sm border border-brand-border bg-brand-surface p-ui-xs">
             <View
