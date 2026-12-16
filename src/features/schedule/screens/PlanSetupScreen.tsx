@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
+  BackHandler,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -11,7 +12,6 @@ import { CalendarDays, ChevronLeft } from 'lucide-react-native';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import {
   Alert,
-  AppModal,
   Button,
   Card,
   Screen,
@@ -47,12 +47,14 @@ export function PlanSetupScreen({
   today: string;
   hasActivePlan: boolean;
   onBack: () => void;
-  onApplied: () => void;
+  onApplied: (startDate: string) => void;
   onEditProfile?: () => void;
 }) {
   const { user } = useAuth();
   const profile = user?.profile;
   const preferences = user?.setting?.schedule_preferences;
+  const [title, setTitle] = useState('');
+  const [titleError, setTitleError] = useState<string | undefined>();
   const [startDate, setStartDate] = useState(today);
   const [period, setPeriod] = useState<'week' | 'month' | 'custom'>('week');
   const [customDays, setCustomDays] = useState('7');
@@ -63,6 +65,18 @@ export function PlanSetupScreen({
   const [generating, setGenerating] = useState(false);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (generating || applying) return true;
+        if (!previewOpen) return false;
+        setPreviewOpen(false);
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [previewOpen, generating, applying]);
   const start = fromDate(startDate);
   const end = new Date(start);
   if (period === 'month') {
@@ -84,6 +98,11 @@ export function PlanSetupScreen({
 
   const generate = async () => {
     if (generating) return;
+    if (!title.trim()) {
+      setTitleError('Nhập tên kế hoạch trước khi tạo bản xem trước.');
+      return;
+    }
+    setTitleError(undefined);
     const count = Number(customDays);
     if (
       period === 'custom' &&
@@ -121,11 +140,11 @@ export function PlanSetupScreen({
     setApplying(true);
     setError(null);
     try {
-      await nutritionService.createPlan({
+      const saved = await nutritionService.createPlan({
         date_from: preview.start_date ?? preview.days[0]?.date ?? startDate,
         date_to:
           preview.end_date ?? preview.days[preview.days.length - 1]?.date,
-        title: 'Kế hoạch BeroHealth',
+        title: title.trim(),
         goal_summary: preview.goal_summary,
         goal_snapshot: {
           daily_kcal_target: profile?.daily_kcal_target ?? null,
@@ -135,7 +154,7 @@ export function PlanSetupScreen({
         items: preview.days,
       });
       setPreviewOpen(false);
-      onApplied();
+      onApplied(saved.plan.date_from);
     } catch (reason) {
       setError(
         message(reason, 'Không thể áp dụng kế hoạch. Vui lòng thử lại.'),
@@ -144,6 +163,75 @@ export function PlanSetupScreen({
       setApplying(false);
     }
   };
+
+  if (previewOpen && preview) {
+    return (
+      <Screen edges={['top', 'bottom']}>
+        <View className="min-h-[60px] flex-row items-center gap-ui-sm border-b border-brand-border bg-brand-surface px-ui-md">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Quay lại thiết lập kế hoạch"
+            disabled={applying}
+            onPress={() => setPreviewOpen(false)}
+            className="w-ui-minTouchTarget h-ui-minTouchTarget items-center justify-center"
+          >
+            <ChevronLeft size={19} color={colors.text} />
+          </Pressable>
+          <Text className="flex-1 text-ui-titleMd text-brand-text">
+            Xem trước kế hoạch
+          </Text>
+        </View>
+        <ScrollView contentContainerClassName="p-ui-md gap-ui-md">
+          <Text className="text-ui-headlineMd text-brand-text">
+            {title.trim()}
+          </Text>
+          <Text className="text-ui-bodyMd text-brand-text">
+            {preview.goal_summary}
+          </Text>
+          {preview?.days.map(day => (
+            <Card key={day.day} className="gap-ui-sm">
+              <Text className="text-ui-titleMd text-brand-text">
+                Ngày {day.day}
+                {day.date ? ` · ${fullDate(day.date)}` : ''}
+              </Text>
+              {day.meals.map((meal, i) => (
+                <View key={i} className="gap-ui-xs">
+                  <Text className="text-ui-labelSm text-brand-mutedText">
+                    {mealNames[meal.meal_type]} · {meal.scheduled_time ?? '—'} ·{' '}
+                    {amount(meal.kcal, 'kcal')}
+                  </Text>
+                  <Text className="text-ui-bodyMd text-brand-text">
+                    {meal.suggestion}
+                  </Text>
+                </View>
+              ))}
+              {day.workout ? (
+                <Text className="text-ui-bodySm text-brand-primary">
+                  {day.workout.activity ?? 'Buổi tập'} ·{' '}
+                  {amount(day.workout.duration_minutes, 'phút')}
+                </Text>
+              ) : (
+                <Text className="text-ui-labelSm text-brand-mutedText">
+                  Ngày hồi phục
+                </Text>
+              )}
+            </Card>
+          ))}
+          {error ? <Alert tone="error" message={error} /> : null}
+        </ScrollView>
+        <View className="border-t border-brand-border bg-brand-surface p-ui-md gap-ui-sm">
+          <Text className="text-ui-labelSm text-brand-mutedText">
+            {hasActivePlan
+              ? 'Áp dụng kế hoạch mới sẽ thay thế kế hoạch đang theo.'
+              : 'Kế hoạch chỉ được lưu sau khi bạn bấm áp dụng.'}
+          </Text>
+          <Button fullWidth loading={applying} onPress={apply}>
+            Áp dụng kế hoạch
+          </Button>
+        </View>
+      </Screen>
+    );
+  }
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -170,6 +258,21 @@ export function PlanSetupScreen({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
         >
+          <Card>
+            <TextField
+              label="Tên kế hoạch"
+              placeholder="Ví dụ: Kế hoạch giảm cân tuần 1"
+              value={title}
+              onChangeText={value => {
+                setTitle(value);
+                setTitleError(undefined);
+              }}
+              maxLength={200}
+              editable={!generating}
+              error={titleError}
+              returnKeyType="done"
+            />
+          </Card>
           <Card className="gap-ui-sm">
             <Text className="text-ui-titleMd text-brand-text">
               Ngày bắt đầu
@@ -351,59 +454,6 @@ export function PlanSetupScreen({
           </Button>
         </View>
       </KeyboardAvoidingView>
-
-      <AppModal
-        visible={previewOpen && !!preview}
-        title="Xem trước kế hoạch"
-        description={preview?.goal_summary}
-        onRequestClose={() => {
-          if (!applying) setPreviewOpen(false);
-        }}
-        dismissOnBackdrop={!applying}
-        footer={
-          <>
-            <Text className="text-ui-labelSm text-brand-mutedText">
-              {hasActivePlan
-                ? 'Áp dụng kế hoạch mới sẽ thay thế kế hoạch đang theo.'
-                : 'Kế hoạch chỉ được lưu sau khi bạn bấm áp dụng.'}
-            </Text>
-            <Button loading={applying} onPress={apply}>
-              Áp dụng kế hoạch
-            </Button>
-          </>
-        }
-      >
-        {preview?.days.map(day => (
-          <Card key={day.day} className="gap-ui-sm">
-            <Text className="text-ui-titleMd text-brand-text">
-              Ngày {day.day}
-              {day.date ? ` · ${fullDate(day.date)}` : ''}
-            </Text>
-            {day.meals.map((meal, i) => (
-              <View key={i} className="gap-ui-xs">
-                <Text className="text-ui-labelSm text-brand-mutedText">
-                  {mealNames[meal.meal_type]} · {meal.scheduled_time ?? '—'} ·{' '}
-                  {amount(meal.kcal, 'kcal')}
-                </Text>
-                <Text className="text-ui-bodyMd text-brand-text">
-                  {meal.suggestion}
-                </Text>
-              </View>
-            ))}
-            {day.workout ? (
-              <Text className="text-ui-bodySm text-brand-primary">
-                {day.workout.activity ?? 'Buổi tập'} ·{' '}
-                {amount(day.workout.duration_minutes, 'phút')}
-              </Text>
-            ) : (
-              <Text className="text-ui-labelSm text-brand-mutedText">
-                Ngày hồi phục
-              </Text>
-            )}
-          </Card>
-        ))}
-        {error ? <Alert tone="error" message={error} /> : null}
-      </AppModal>
     </Screen>
   );
 }
