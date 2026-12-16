@@ -40,6 +40,7 @@ export function MainLayout({
 }) {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showScan, setShowScan] = useState(false);
+  const [scheduleSubscreen, setScheduleSubscreen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -91,7 +92,14 @@ export function MainLayout({
   ) : activeTab === 'diary' ? (
     <DiaryScreen />
   ) : activeTab === 'plans' ? (
-    <ScheduleScreen />
+    <ScheduleScreen
+      onOpenChat={actions.onChat}
+      onSubscreenChange={setScheduleSubscreen}
+      onEditProfile={() => {
+        setScheduleSubscreen(false);
+        setActiveTab('profile');
+      }}
+    />
   ) : (
     <View className="flex-1 justify-center px-6">
       <Text className="text-3xl font-bold text-[#24312B]">{title}</Text>
@@ -105,6 +113,7 @@ export function MainLayout({
     setShowNotifications(false);
     setShowConversations(false);
     setShowScan(false);
+    setScheduleSubscreen(false);
     setActiveTab(tab);
   };
   return (
@@ -133,6 +142,8 @@ export function MainLayout({
           <HomeLayout title={title} actions={actions}>
             {content}
           </HomeLayout>
+        ) : activeTab === 'plans' && !showScan ? (
+          content
         ) : (
           <StandardLayout
             title={showScan ? t('Quét món ăn') : title}
@@ -143,7 +154,10 @@ export function MainLayout({
           </StandardLayout>
         )}
       </View>
-      {!showSettings && !showChat && !showNotifications ? (
+      {!showSettings &&
+      !showChat &&
+      !showNotifications &&
+      !(activeTab === 'plans' && scheduleSubscreen) ? (
         <BottomNavigation
           activeTab={showScan ? null : activeTab}
           onChange={handleTabChange}

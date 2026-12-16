@@ -1,13 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 
-jest.mock('lucide-react-native', () => {
-  const ReactActual = jest.requireActual('react');
-  const { View } = jest.requireActual('react-native');
-  const Icon = () => ReactActual.createElement(View);
-  return { CalendarDays: Icon, ChevronLeft: Icon, CircleHelp: Icon };
-});
-
 jest.mock('react-native-safe-area-context', () => {
   const ReactActual = jest.requireActual('react');
   const { View } = jest.requireActual('react-native');
@@ -41,6 +34,9 @@ import {
   type OnboardingContext,
 } from '../../../core/services';
 import { OnboardingScreen } from './OnboardingScreen';
+
+// Real native UI modules can take longer to initialize on a cold Jest cache.
+jest.setTimeout(30000);
 
 const makeContext = (
   overrides: Partial<OnboardingContext> = {},

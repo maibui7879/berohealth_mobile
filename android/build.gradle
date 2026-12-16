@@ -20,3 +20,20 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
+
+// Ninja otherwise starts many C++ compiler processes at once. Limit each
+// Android module (including Worklets/Reanimated) to two compiles and one link.
+// CMake job pools limit Ninja directly; Gradle workers alone do not.
+subprojects { androidProject ->
+    ["com.android.application", "com.android.library"].each { pluginId ->
+        androidProject.plugins.withId(pluginId) {
+            androidProject.extensions.configure("android") { androidExtension ->
+                androidExtension.defaultConfig.externalNativeBuild.cmake.arguments.addAll([
+                    "-DCMAKE_JOB_POOLS=bero_compile=2;bero_link=1",
+                    "-DCMAKE_JOB_POOL_COMPILE=bero_compile",
+                    "-DCMAKE_JOB_POOL_LINK=bero_link"
+                ])
+            }
+        }
+    }
+}

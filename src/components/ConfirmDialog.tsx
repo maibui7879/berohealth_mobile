@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { spacing } from './theme';
 import { AppModal } from './AppModal';
 import { Button, type ButtonVariant } from './Button';
 import { useTranslation } from '../core/i18n/I18nProvider';
@@ -67,7 +68,7 @@ export function ConfirmDialog({
 const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
   action: {
     flex: 1,

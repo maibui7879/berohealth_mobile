@@ -1,14 +1,29 @@
 import type { ReactNode } from 'react';
-import { ActivityIndicator, Pressable, Text, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  ActivityIndicator,
+  Pressable,
+  Text,
+  View,
+  type PressableProps,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { colors } from './theme';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'text' | 'danger';
+export type ButtonVariant =
+  | 'primary'
+  | 'secondary'
+  | 'outline'
+  | 'text'
+  | 'danger';
 export type ButtonSize = 'small' | 'medium' | 'large';
 
-export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
+export interface ButtonProps
+  extends Omit<PressableProps, 'children' | 'style'> {
   children: ReactNode;
   variant?: ButtonVariant;
   size?: ButtonSize;
+  startIcon?: ReactNode;
   loading?: boolean;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -18,6 +33,7 @@ export function Button({
   children,
   variant = 'primary',
   size = 'medium',
+  startIcon,
   loading = false,
   disabled = false,
   fullWidth = false,
@@ -27,23 +43,67 @@ export function Button({
 }: ButtonProps) {
   const isDisabled = disabled || loading;
   const variantClass = {
-    primary: 'bg-[#226B4D]',
-    secondary: 'bg-[#EEF6F0]',
-    outline: 'border border-[#E3E7E3] bg-white',
-    text: 'border-transparent bg-transparent',
-    danger: 'bg-[#B42318]',
+    primary: 'bg-brand-primary active:bg-brand-primaryPressed',
+    secondary: 'bg-brand-primaryTint',
+    outline: 'border border-brand-border bg-brand-surface',
+    text: 'bg-transparent',
+    danger: 'bg-brand-danger',
   }[variant];
-  const textClass = variant === 'primary' || variant === 'danger' ? 'text-white' : 'text-[#226B4D]';
-  const sizeClass = size === 'small' ? 'min-h-9 px-4' : size === 'large' ? 'min-h-[54px] px-6' : 'min-h-12 px-4';
+  const textClass =
+    variant === 'primary'
+      ? 'text-brand-onPrimary'
+      : variant === 'danger'
+      ? 'text-brand-onDanger'
+      : 'text-brand-primary';
+  const textColor =
+    variant === 'primary'
+      ? colors.onPrimary
+      : variant === 'danger'
+      ? colors.onDanger
+      : colors.primary;
+  const sizeClass =
+    size === 'small'
+      ? 'min-h-ui-minTouchTarget px-ui-md'
+      : size === 'large'
+      ? 'min-h-ui-buttonLargeHeight px-ui-lg'
+      : 'min-h-ui-buttonMediumHeight px-ui-md';
 
   return (
     <Pressable
       {...pressableProps}
       accessibilityRole="button"
+      accessibilityLabel={
+        pressableProps.accessibilityLabel ??
+        (typeof children === 'string' ? children : undefined)
+      }
       disabled={isDisabled}
-      className={`${className ?? ''} ${fullWidth ? 'self-stretch' : ''} items-center justify-center rounded-[14px] ${variantClass} ${sizeClass} ${isDisabled ? 'opacity-55' : ''}`}
-      style={style}>
-      {loading ? <ActivityIndicator color={variant === 'primary' || variant === 'danger' ? colors.surface : colors.primary} /> : <Text className={`text-center font-semibold ${size === 'small' ? 'text-sm' : 'text-base'} ${textClass}`}>{children}</Text>}
+      accessibilityState={{
+        ...pressableProps.accessibilityState,
+        disabled: isDisabled,
+        busy: loading,
+      }}
+      className={`${
+        fullWidth ? 'self-stretch' : ''
+      } min-w-ui-minTouchTarget items-center justify-center py-ui-sm ${
+        size === 'small' ? 'rounded-ui-sm' : 'rounded-ui-md'
+      } ${variantClass} ${sizeClass} ${isDisabled ? 'opacity-[0.55]' : ''} ${
+        className ?? ''
+      }`}
+      style={style}
+    >
+      {loading ? (
+        <ActivityIndicator color={textColor} />
+      ) : (
+        <View
+          pointerEvents="none"
+          className="max-w-full flex-row items-center justify-center gap-ui-xs"
+        >
+          {startIcon}
+          <Text className={`shrink text-center text-ui-labelLg ${textClass}`}>
+            {children}
+          </Text>
+        </View>
+      )}
     </Pressable>
   );
 }
