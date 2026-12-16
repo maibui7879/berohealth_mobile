@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { X } from 'lucide-react-native';
 import { Card } from './Card';
-import { colors, spacing } from './theme';
+import { colors, spacing, typography, layout, radii } from './theme';
 import { useTranslation } from '../core/i18n/I18nProvider';
 
 export interface AppModalProps {
@@ -122,21 +122,19 @@ const styles = StyleSheet.create({
   closeButton: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: 36,
-    height: 36,
+    width: layout.minTouchTarget,
+    height: layout.minTouchTarget,
     marginTop: -spacing.xs,
     marginRight: -spacing.xs,
-    borderRadius: 18,
+    borderRadius: radii.lg,
   },
   title: {
     color: colors.text,
-    fontSize: 20,
-    fontWeight: '700',
+    ...typography.headlineLg,
   },
   description: {
     color: colors.mutedText,
-    fontSize: 14,
-    lineHeight: 20,
+    ...typography.bodyMd,
   },
   body: {
     gap: spacing.md,

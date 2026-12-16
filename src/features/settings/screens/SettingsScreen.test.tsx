@@ -1,11 +1,6 @@
 import React from 'react';
 import ReactTestRenderer from 'react-test-renderer';
 
-jest.mock('lucide-react-native', () => {
-  const Icon = () => null;
-  return new Proxy({}, { get: () => Icon });
-});
-
 const mockSetLocale = jest.fn();
 const mockTranslate = (source: string) => source;
 jest.mock('../../../core/i18n/I18nProvider', () => ({
