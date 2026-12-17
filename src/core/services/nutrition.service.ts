@@ -63,6 +63,10 @@ export interface MealItem {
   package_size?: number | null;
   package_unit?: string | null;
   kcal_scope?: string | null;
+  plan_id?: string | null;
+  plan_date?: string | null;
+  plan_meal_index?: number | null;
+  plan_item_index?: number | null;
 }
 
 export interface DiaryMeal {
@@ -424,7 +428,7 @@ export const nutritionService = {
     api.get<DailyDashboard>(
       `/nutrition/daily${date ? `?date=${encodeURIComponent(date)}` : ''}`,
     ),
-  searchHistory: (query: HistoryQuery) => {
+  searchHistory: (query: HistoryQuery, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (query.startDate) params.set('startDate', query.startDate);
     if (query.endDate) params.set('endDate', query.endDate);
@@ -433,6 +437,8 @@ export const nutritionService = {
     const queryString = params.toString();
     return api.get<DiaryMeal[]>(
       `/nutrition/history${queryString ? `?${queryString}` : ''}`,
+      true,
+      signal,
     );
   },
   suggest: (query: SuggestFoodQuery = {}) => {

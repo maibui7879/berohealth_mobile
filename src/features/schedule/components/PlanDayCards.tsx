@@ -16,6 +16,7 @@ import type {
 } from '../../../core/services/nutrition.service';
 import { planWorkouts } from '../hooks/useSchedule';
 import { amount, mealNames, shortDate } from '../plan-display';
+import { mealStatusNames } from '../meal-display';
 
 export function PlanBadge({
   label,
@@ -119,13 +120,7 @@ export function PlanDayCards({
               ? progressLoading
                 ? 'Đang tải'
                 : 'Chưa tải được'
-              : state.status === 'FINISHED'
-              ? 'Đã ghi nhận'
-              : state.status === 'IN_PROGRESS'
-              ? 'Ghi nhận một phần'
-              : state.status === 'SKIPPED'
-              ? 'Đã bỏ qua'
-              : 'Chưa ghi nhận';
+              : mealStatusNames[state.status];
           const time =
             meal.scheduled_time ??
             selectedDay?.schedule?.find(

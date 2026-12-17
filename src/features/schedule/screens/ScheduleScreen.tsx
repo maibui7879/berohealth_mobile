@@ -23,7 +23,6 @@ import {
 } from '../../../components';
 import {
   type NutritionPlan,
-  type NutritionPlanMeal,
   type NutritionPlanWorkout,
 } from '../../../core/services/nutrition.service';
 import { useSchedule } from '../hooks/useSchedule';
@@ -32,11 +31,11 @@ import { PlanCalendar } from '../components/PlanCalendar';
 import { PlanBadge, PlanDayCards } from '../components/PlanDayCards';
 import { PlanHistoryScreen } from './PlanHistoryScreen';
 import { PlanSetupScreen } from './PlanSetupScreen';
+import { PlanMealDetailScreen } from './PlanMealDetailScreen';
 import {
   amount,
   daysBetween,
   fullDate,
-  mealNames,
   planNames,
   shortDate,
 } from '../plan-display';
@@ -70,10 +69,12 @@ export function ScheduleScreen({
     reload,
     retry,
   } = schedule;
-  const [page, setPage] = useState<'main' | 'history' | 'setup'>('main');
+  const [page, setPage] = useState<'main' | 'history' | 'setup' | 'meal'>(
+    'main',
+  );
+  const [mealIndex, setMealIndex] = useState(0);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [detail, setDetail] = useState<{
-    meal?: NutritionPlanMeal;
     workout?: NutritionPlanWorkout;
     index: number;
   } | null>(null);
@@ -95,7 +96,7 @@ export function ScheduleScreen({
       : undefined);
 
   useEffect(() => {
-    if (page === 'main') return;
+    if (page === 'main' || page === 'meal') return;
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
@@ -107,13 +108,25 @@ export function ScheduleScreen({
     return () => subscription.remove();
   }, [page, onSubscreenChange]);
 
-  const navigate = (next: 'main' | 'history' | 'setup') => {
+  const navigate = (next: 'main' | 'history' | 'setup' | 'meal') => {
     setPage(next);
     onSubscreenChange?.(next !== 'main');
   };
   const openSetup = () => navigate('setup');
   const loadHistory = () => navigate('history');
 
+  if (page === 'meal' && plan && meals[mealIndex])
+    return (
+      <PlanMealDetailScreen
+        key={`${plan.id}:${selectedDate}:${mealIndex}`}
+        plan={plan}
+        date={selectedDate}
+        meal={meals[mealIndex]}
+        mealIndex={mealIndex}
+        onBack={() => navigate('main')}
+        onChanged={retry}
+      />
+    );
   if (page === 'history')
     return (
       <PlanHistoryScreen
@@ -353,7 +366,10 @@ export function ScheduleScreen({
               mealStates={mealStates}
               workoutStates={workoutStates}
               progressLoading={progressLoading}
-              onMealPress={(meal, index) => setDetail({ meal, index })}
+              onMealPress={(_, index) => {
+                setMealIndex(index);
+                navigate('meal');
+              }}
               onWorkoutPress={(workout, index) => setDetail({ workout, index })}
             />
           </>
@@ -386,47 +402,18 @@ export function ScheduleScreen({
       </AppModal>
       <AppModal
         visible={!!detail}
-        title={
-          detail?.meal
-            ? mealNames[detail.meal.meal_type ?? ''] ?? 'Bữa ăn'
-            : 'Buổi tập'
-        }
+        title="Buổi tập"
         onRequestClose={() => setDetail(null)}
       >
         <Text className="text-ui-titleMd text-brand-text">
-          {detail?.meal?.suggestion ??
-            detail?.workout?.activity ??
-            'Chưa có tên'}
+          {detail?.workout?.activity ?? 'Chưa có tên'}
         </Text>
-        {detail?.meal ? (
-          <>
-            <Text className="text-ui-bodyMd text-brand-text">
-              Khẩu phần tham chiếu: {amount(detail.meal.weight_g, 'g')}
-            </Text>
-            <Text className="text-ui-bodyMd text-brand-text">
-              Dự kiến:{' '}
-              {amount(detail.meal.kcal ?? detail.meal.estimated_kcal, 'kcal')}
-            </Text>
-            <Text className="text-ui-bodyMd text-brand-text">
-              {futureDay
-                ? 'Chưa đến ngày ghi nhận bữa ăn này.'
-                : `Đã ghi nhận cho bữa này: ${amount(
-                    mealStates.find(item => item.meal_index === detail.index)
-                      ?.actual.kcal,
-                    'kcal',
-                  )}`}
-            </Text>
-          </>
-        ) : (
-          <>
-            <Text className="text-ui-bodyMd text-brand-text">
-              Thời lượng: {amount(detail?.workout?.duration_minutes, 'phút')}
-            </Text>
-            <Text className="text-ui-bodyMd text-brand-text">
-              {detail?.workout?.note || 'Chưa có ghi chú cho buổi tập.'}
-            </Text>
-          </>
-        )}
+        <Text className="text-ui-bodyMd text-brand-text">
+          Thời lượng: {amount(detail?.workout?.duration_minutes, 'phút')}
+        </Text>
+        <Text className="text-ui-bodyMd text-brand-text">
+          {detail?.workout?.note || 'Chưa có ghi chú cho buổi tập.'}
+        </Text>
       </AppModal>
       <AppModal
         visible={adjustment.visible}
