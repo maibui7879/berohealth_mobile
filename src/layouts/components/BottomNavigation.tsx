@@ -82,7 +82,7 @@ export function BottomNavigation({
             accessibilityLabel={t('Chụp ảnh quét món ăn')}
             accessibilityRole="button"
             onPress={onScan}
-            className="h-[64px] w-[64px] items-center justify-center rounded-full border-4 border-[#F8FAF8] bg-[#226B4D] active:opacity-70"
+            className="h-[64px] w-[64px] items-center justify-center rounded-full border-4 border-[#FAFAF8] bg-[#226B4D] active:opacity-70"
           >
             <Camera size={27} color={colors.surface} strokeWidth={2.2} />
           </Pressable>

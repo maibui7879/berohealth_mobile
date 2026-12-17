@@ -7,6 +7,7 @@ import { useNotifications } from '../features/notifications/hooks/useNotificatio
 import { NotificationScreen } from '../features/notifications/screens';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
+import { ChangePasswordScreen } from '../features/settings/screens/ChangePasswordScreen';
 import { ScanScreen } from '../features/scan/screens';
 import { ScheduleScreen } from '../features/schedule/screens';
 import {
@@ -42,6 +43,7 @@ export function MainLayout({
   const [showScan, setShowScan] = useState(false);
   const [scheduleSubscreen, setScheduleSubscreen] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showConversations, setShowConversations] = useState(false);
@@ -57,7 +59,9 @@ export function MainLayout({
     onNotifications: onOpenNotifications ?? (() => setShowNotifications(true)),
     unreadCount: unreadNotificationCount || notifications.unreadCount,
   };
-  const title = showSettings
+  const title = showChangePassword
+    ? t('Đổi mật khẩu')
+    : showSettings
     ? t('Cài đặt')
     : showNotifications
     ? t('Thông báo')
@@ -78,8 +82,10 @@ export function MainLayout({
       showConversations={showConversations}
       onConversationsChange={setShowConversations}
     />
+  ) : showChangePassword ? (
+    <ChangePasswordScreen onChanged={onLogout} />
   ) : showSettings ? (
-    <SettingsScreen onPasswordChanged={onLogout} />
+    <SettingsScreen onOpenChangePassword={() => setShowChangePassword(true)} />
   ) : showNotifications ? (
     <NotificationScreen state={notifications} />
   ) : showScan ? (
@@ -110,6 +116,7 @@ export function MainLayout({
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setShowChat(false);
     setShowSettings(false);
+    setShowChangePassword(false);
     setShowNotifications(false);
     setShowConversations(false);
     setShowScan(false);
@@ -117,7 +124,7 @@ export function MainLayout({
     setActiveTab(tab);
   };
   return (
-    <View className="flex-1 bg-[#F8FAF8]">
+    <View className="flex-1 bg-[#FAFAF8]">
       <View className="flex-1">
         {showChat ? (
           <ChatLayout
@@ -127,6 +134,10 @@ export function MainLayout({
           >
             {content}
           </ChatLayout>
+        ) : showChangePassword ? (
+          <SettingsLayout title={title} onBack={() => setShowChangePassword(false)}>
+            {content}
+          </SettingsLayout>
         ) : showSettings ? (
           <SettingsLayout title={title} onBack={() => setShowSettings(false)}>
             {content}
@@ -155,6 +166,7 @@ export function MainLayout({
         )}
       </View>
       {!showSettings &&
+      !showChangePassword &&
       !showChat &&
       !showNotifications &&
       !(activeTab === 'plans' && scheduleSubscreen) ? (
