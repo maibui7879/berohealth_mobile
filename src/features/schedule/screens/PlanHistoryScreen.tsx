@@ -131,7 +131,9 @@ export function PlanHistoryScreen({
                           ? planNames[plan.status]
                           : 'Chưa có trạng thái'
                       }
-                      positive={plan.status === 'ACTIVE'}
+                      positive={
+                        plan.status === 'ACTIVE' || plan.status === 'COMPLETED'
+                      }
                       danger={plan.status === 'ABANDONED'}
                     />
                   </View>
@@ -139,7 +141,7 @@ export function PlanHistoryScreen({
                     {fullDate(plan.date_from)} – {fullDate(plan.date_to)} ·{' '}
                     {daysBetween(plan.date_from, plan.date_to)} ngày
                   </Text>
-                  <View className="flex-row flex-wrap items-center justify-between gap-ui-xs">
+                  <View className="flex-row flex-wrap items-center justify-between gap-ui-xs border-t border-brand-border pt-ui-sm">
                     <Text className="text-ui-labelSm text-brand-mutedText">
                       Mục tiêu:{' '}
                       {amount(

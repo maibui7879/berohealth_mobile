@@ -41,6 +41,7 @@ export function MainLayout({
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showScan, setShowScan] = useState(false);
   const [scheduleSubscreen, setScheduleSubscreen] = useState(false);
+  const [scheduleEntry, setScheduleEntry] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -93,6 +94,7 @@ export function MainLayout({
     <DiaryScreen />
   ) : activeTab === 'plans' ? (
     <ScheduleScreen
+      key={scheduleEntry}
       onOpenChat={actions.onChat}
       onSubscreenChange={setScheduleSubscreen}
       onEditProfile={() => {
@@ -114,6 +116,8 @@ export function MainLayout({
     setShowConversations(false);
     setShowScan(false);
     setScheduleSubscreen(false);
+    // Pressing the plans tab also leaves any historical plan being viewed.
+    if (tab === 'plans') setScheduleEntry(value => value + 1);
     setActiveTab(tab);
   };
   return (

@@ -121,12 +121,18 @@ test('opens on today and loads progress and each meal/workout by its original in
 test('changes date only on selection and keeps that selection when reloading the plan', async () => {
   await mount();
   await ReactTestRenderer.act(async () => current.setSelectedDate(NEXT));
-  expect(current.adherence?.date).toBe(NEXT);
+  expect(current.futureDay).toBe(true);
+  expect(current.adherence).toBeNull();
+  expect(current.selectedDay).toBe(plan.items![1]);
+  expect(current.progressLoading).toBe(false);
+  expect(current.dayError).toBeNull();
+  expect(nutritionService.getPlanWorkoutState).toHaveBeenCalledTimes(2);
+  expect(nutritionService.getPlanAdherence).toHaveBeenCalledTimes(1);
   expect(nutritionService.listPlans).toHaveBeenCalledTimes(1);
   jest.mocked(nutritionService.listPlans).mockResolvedValue([{ ...plan }]);
   await ReactTestRenderer.act(async () => current.reload());
   expect(current.selectedDate).toBe(NEXT);
-  expect(current.adherence?.date).toBe(NEXT);
+  expect(current.adherence).toBeNull();
 });
 
 test('keeps the plan but clears daily progress outside its date range', async () => {
@@ -165,22 +171,33 @@ test('aborts the old date and ignores its late response', async () => {
     .calls[0][2]!;
   await ReactTestRenderer.act(async () => current.setSelectedDate(NEXT));
   expect(oldSignal.aborted).toBe(true);
-  expect(current.adherence?.date).toBe(NEXT);
+  expect(current.adherence).toBeNull();
   await ReactTestRenderer.act(async () => resolveOld(progress(TODAY)));
   expect(current.selectedDate).toBe(NEXT);
-  expect(current.adherence?.date).toBe(NEXT);
+  expect(current.adherence).toBeNull();
 });
 
 test('retries daily progress without resetting the date or reloading the plan', async () => {
   jest
     .mocked(nutritionService.getPlanAdherence)
     .mockRejectedValueOnce(new Error('offline'));
+  jest
+    .mocked(nutritionService.getPlanWorkoutState)
+    .mockRejectedValueOnce(new Error('server 500'));
   await mount();
-  expect(current.error).toContain('Không thể tải tiến độ');
+  expect(current.error).toContain('Chưa xem được');
   expect(current.adherence).toBeNull();
+  expect(current.selectedDay).toBe(plan.items![0]);
+  expect(current.planError).toBeNull();
+  expect(current.dayError).toContain('Bạn vẫn có thể xem lịch');
+  expect(current.dayError).not.toContain('HTTP');
+  expect(current.mealStates).toHaveLength(1);
+  expect(current.workoutStates).toHaveLength(1);
+  expect(current.workoutStates[0].workout_index).toBe(1);
   await ReactTestRenderer.act(async () => current.retry());
   expect(current.error).toBeNull();
   expect(current.adherence?.date).toBe(TODAY);
+  expect(current.workoutStates).toHaveLength(2);
   expect(nutritionService.listPlans).toHaveBeenCalledTimes(1);
 });
 
