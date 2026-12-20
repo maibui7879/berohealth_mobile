@@ -140,6 +140,7 @@ export function getMealWeightDisplay(meal: DiaryMeal): string {
 
 export interface NormalizedFoodOption {
   id?: string;
+  favoriteId?: string | null;
   nameVi: string;
   nameEn?: string | null;
   kcalPer100g: number;
@@ -291,7 +292,8 @@ export function normalizeFavoriteFood(item: FavoriteFoodItem): NormalizedFoodOpt
     null;
 
   return {
-    id: item.food_id ?? item.id,
+    id: item.food_id ?? undefined,
+    favoriteId: item.id,
     nameVi,
     nameEn,
     kcalPer100g: Number.isFinite(kcal) ? kcal : 0,

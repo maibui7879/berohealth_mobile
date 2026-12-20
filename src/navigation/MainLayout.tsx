@@ -43,6 +43,9 @@ export function MainLayout({
   const [showScan, setShowScan] = useState(false);
   const [scheduleSubscreen, setScheduleSubscreen] = useState(false);
   const [diarySubscreen, setDiarySubscreen] = useState(false);
+  const [scheduleInitialDate, setScheduleInitialDate] = useState<
+    string | undefined
+  >(undefined);
   const [showSettings, setShowSettings] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showChat, setShowChat] = useState(false);
@@ -100,13 +103,15 @@ export function MainLayout({
     <DiaryScreen
       onOpenChat={actions.onChat}
       onSubscreenChange={setDiarySubscreen}
-      onOpenPlan={() => {
+      onOpenPlan={targetDate => {
         setDiarySubscreen(false);
+        setScheduleInitialDate(targetDate);
         setActiveTab('plans');
       }}
     />
   ) : activeTab === 'plans' ? (
     <ScheduleScreen
+      initialDate={scheduleInitialDate}
       onOpenChat={actions.onChat}
       onSubscreenChange={setScheduleSubscreen}
       onEditProfile={() => {
@@ -130,6 +135,7 @@ export function MainLayout({
     setShowScan(false);
     setScheduleSubscreen(false);
     setDiarySubscreen(false);
+    if (tab !== 'plans') setScheduleInitialDate(undefined);
     setActiveTab(tab);
   };
   return (

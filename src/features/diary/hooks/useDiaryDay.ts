@@ -21,72 +21,120 @@ export interface DiaryMacroTotals {
   hasAnyMacro: boolean;
 }
 
+interface DaySnapshot {
+  date: string;
+  loading: boolean;
+  error: string | null;
+  dashboard: DailyDashboard | null;
+  historyMeals: DiaryMeal[];
+  workouts: Workout[];
+  adherence: PlanAdherenceResponse | null;
+}
+
 export function useDiaryDay(initialDate?: string) {
   const { user } = useAuth();
   const [date, setDate] = useState(() => initialDate ?? todayIso());
-  const [dashboard, setDashboard] = useState<DailyDashboard | null>(null);
-  const [historyMeals, setHistoryMeals] = useState<DiaryMeal[]>([]);
   const [targets, setTargets] = useState<MacroTargets | null>(null);
-  const [workouts, setWorkouts] = useState<Workout[]>([]);
-  const [adherence, setAdherence] = useState<PlanAdherenceResponse | null>(
-    null,
-  );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [revision, setRevision] = useState(0);
+  const [targetsRevision, setTargetsRevision] = useState(0);
+  const [dayRevision, setDayRevision] = useState(0);
+  const [snapshot, setSnapshot] = useState<DaySnapshot | null>(null);
 
   const reload = useCallback(() => {
-    setRevision(value => value + 1);
+    setDayRevision(value => value + 1);
+    setTargetsRevision(value => value + 1);
   }, []);
 
+  const retry = useCallback(() => {
+    setDayRevision(value => value + 1);
+  }, []);
+
+  // Load user macro targets once per mount or explicit reload (independent of date).
   useEffect(() => {
     const controller = new AbortController();
-    let active = true;
-    setLoading(true);
-    setError(null);
+    nutritionService
+      .getMacroTargets(controller.signal)
+      .then(data => {
+        if (!controller.signal.aborted) {
+          setTargets(data);
+        }
+      })
+      .catch(() => {
+        // Fallback smoothly to user.profile.daily_kcal_target when /targets is unavailable.
+      });
+    return () => controller.abort();
+  }, [targetsRevision]);
+
+  // Load daily meals, workouts, and active plan adherence with abort + stale-date protection.
+  useEffect(() => {
+    const controller = new AbortController();
+    const base: DaySnapshot = {
+      date,
+      loading: true,
+      error: null,
+      dashboard: null,
+      historyMeals: [],
+      workouts: [],
+      adherence: null,
+    };
+    setSnapshot(base);
 
     Promise.all([
-      nutritionService.getDailyDashboard(date),
+      nutritionService.getDailyDashboard(date, controller.signal),
       nutritionService
-        .searchHistory({ startDate: date, endDate: date })
+        .searchHistory({ startDate: date, endDate: date }, controller.signal)
         .catch(() => [] as DiaryMeal[]),
-      workoutService.getWorkouts(date).catch(() => [] as Workout[]),
-      nutritionService.getMacroTargets().catch(() => null),
+      workoutService
+        .getWorkouts(date, controller.signal)
+        .catch(() => [] as Workout[]),
       nutritionService
         .getActiveAdherence(date, controller.signal)
         .catch(() => null),
     ])
-      .then(([daily, history, sessions, macroTargets, activeAdherence]) => {
-        if (!active || controller.signal.aborted) return;
-        setDashboard(daily);
-        setHistoryMeals(Array.isArray(history) ? history : []);
-        setWorkouts(Array.isArray(sessions) ? sessions : []);
-        setTargets(macroTargets);
-        setAdherence(activeAdherence);
+      .then(([daily, history, sessions, activeAdherence]) => {
+        if (controller.signal.aborted) return;
+        setSnapshot({
+          date,
+          loading: false,
+          error: null,
+          dashboard: daily,
+          historyMeals: Array.isArray(history) ? history : [],
+          workouts: Array.isArray(sessions) ? sessions : [],
+          adherence: activeAdherence,
+        });
       })
       .catch(reason => {
-        if (!active || controller.signal.aborted) return;
-        setError(
-          reason instanceof Error
-            ? reason.message
-            : 'Không tải được dữ liệu nhật ký. Vui lòng thử lại.',
-        );
-        setDashboard(null);
-        setHistoryMeals([]);
-        setWorkouts([]);
-        setAdherence(null);
-      })
-      .finally(() => {
-        if (active && !controller.signal.aborted) {
-          setLoading(false);
-        }
+        if (controller.signal.aborted) return;
+        setSnapshot({
+          date,
+          loading: false,
+          error:
+            reason instanceof Error
+              ? reason.message
+              : 'Không tải được dữ liệu nhật ký. Vui lòng thử lại.',
+          dashboard: null,
+          historyMeals: [],
+          workouts: [],
+          adherence: null,
+        });
       });
 
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [date, revision]);
+    return () => controller.abort();
+  }, [date, dayRevision]);
+
+  // Never expose the previous day's response while a new selection is rendering.
+  const current = snapshot?.date === date ? snapshot : null;
+  const dashboard = current?.dashboard ?? null;
+  const historyMeals = useMemo(
+    () => current?.historyMeals ?? [],
+    [current?.historyMeals],
+  );
+  const workouts = useMemo(
+    () => current?.workouts ?? [],
+    [current?.workouts],
+  );
+  const adherence = current?.adherence ?? null;
+  const loading = !current || current.loading;
+  const error = current?.error ?? null;
 
   const mealsByType = useMemo<Record<MealType, DiaryMeal[]>>(() => {
     const grouped: Record<MealType, DiaryMeal[]> = {
@@ -106,7 +154,10 @@ export function useDiaryDay(initialDate?: string) {
         for (const meal of list) {
           const id = getMealId(meal);
           if (id) seen.add(id);
-          grouped[mealType].push({ ...meal, meal_type: meal.meal_type ?? mealType });
+          grouped[mealType].push({
+            ...meal,
+            meal_type: meal.meal_type ?? mealType,
+          });
         }
       }
     }
@@ -114,8 +165,10 @@ export function useDiaryDay(initialDate?: string) {
     for (const meal of historyMeals) {
       const id = getMealId(meal);
       if (id && seen.has(id)) {
-        // Merge items if dashboard entry lacked item details
-        const type = meal.meal_type ?? 'SNACK';
+        const type =
+          meal.meal_type && MEAL_ORDER.includes(meal.meal_type)
+            ? meal.meal_type
+            : 'SNACK';
         const existingIndex = grouped[type].findIndex(
           existing => getMealId(existing) === id,
         );
@@ -133,9 +186,10 @@ export function useDiaryDay(initialDate?: string) {
         }
         continue;
       }
-      const type = meal.meal_type && MEAL_ORDER.includes(meal.meal_type)
-        ? meal.meal_type
-        : 'SNACK';
+      const type =
+        meal.meal_type && MEAL_ORDER.includes(meal.meal_type)
+          ? meal.meal_type
+          : 'SNACK';
       if (id) seen.add(id);
       grouped[type].push({ ...meal, meal_type: type });
     }
@@ -149,7 +203,10 @@ export function useDiaryDay(initialDate?: string) {
   );
 
   const totalKcal = useMemo(() => {
-    if (typeof dashboard?.total_kcal === 'number' && Number.isFinite(dashboard.total_kcal)) {
+    if (
+      typeof dashboard?.total_kcal === 'number' &&
+      Number.isFinite(dashboard.total_kcal)
+    ) {
       return Math.round(dashboard.total_kcal);
     }
     return Math.round(
@@ -246,5 +303,6 @@ export function useDiaryDay(initialDate?: string) {
     loading,
     error,
     reload,
+    retry,
   };
 }

@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ChevronLeft, ChevronRight, X } from 'lucide-react-native';
+import { ChevronRight, X } from 'lucide-react-native';
 import AlertTriangle from 'lucide-react-native/icons/triangle-alert';
 import Drumstick from 'lucide-react-native/icons/drumstick';
 import PenLine from 'lucide-react-native/icons/pen-line';
@@ -22,6 +22,7 @@ import {
   nutritionService,
   type MealType,
 } from '../../../core/services/nutrition.service';
+import { DiaryHeader } from '../components';
 import {
   MEAL_FULL_LABELS,
   STITCH_COLORS,
@@ -74,6 +75,39 @@ export function FoodSearchScreen({
   const [error, setError] = useState<string | null>(null);
   const [retrySeed, setRetrySeed] = useState(0);
   const requestSeq = useRef(0);
+
+  // Keep a lookup map of favorites so selecting a catalog item knows its favoriteId.
+  const favoriteByFoodId = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of favoriteItems) {
+      if (item.id && item.favoriteId) map.set(item.id, item.favoriteId);
+    }
+    return map;
+  }, [favoriteItems]);
+
+  const favoriteByName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of favoriteItems) {
+      if (item.favoriteId) {
+        map.set(item.nameVi.trim().toLowerCase(), item.favoriteId);
+      }
+    }
+    return map;
+  }, [favoriteItems]);
+
+  // Preload favorites once quietly so heart state in N03 is accurate even when picking from Catalog.
+  useEffect(() => {
+    const controller = new AbortController();
+    nutritionService
+      .listFavorites(controller.signal)
+      .then(results => {
+        if (!controller.signal.aborted && Array.isArray(results)) {
+          setFavoriteItems(results.map(normalizeFavoriteFood));
+        }
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
 
   const loadCatalog = useCallback(
     async (keyword: string, signal: AbortSignal, seq: number) => {
@@ -172,7 +206,15 @@ export function FoodSearchScreen({
   }, [tab, query, retrySeed, loadCatalog, loadFavorites]);
 
   const visibleItems = useMemo(() => {
-    if (tab === 'catalog') return catalogItems;
+    if (tab === 'catalog') {
+      return catalogItems.map(item => ({
+        ...item,
+        favoriteId:
+          (item.id ? favoriteByFoodId.get(item.id) : undefined) ??
+          favoriteByName.get(item.nameVi.trim().toLowerCase()) ??
+          null,
+      }));
+    }
     const needle = query.trim().toLowerCase();
     if (!needle) return favoriteItems;
     return favoriteItems.filter(
@@ -180,42 +222,29 @@ export function FoodSearchScreen({
         item.nameVi.toLowerCase().includes(needle) ||
         (item.nameEn?.toLowerCase().includes(needle) ?? false),
     );
-  }, [tab, catalogItems, favoriteItems, query]);
+  }, [tab, catalogItems, favoriteItems, favoriteByFoodId, favoriteByName, query]);
 
   return (
     <Screen
       edges={['top', 'bottom']}
       style={{ backgroundColor: STITCH_COLORS.background }}
     >
-      {/* Header toàn màn hình giữ ngữ cảnh ngày & loại bữa */}
-      <View className="flex-row items-center gap-2 border-b border-[#E3E7E3] bg-[#F8FAF8] px-4 pb-2 pt-4">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại Nhật ký"
-          onPress={onBack}
-          className="h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[14px] border border-[#E3E7E3] bg-white active:bg-[#EEF6F0]"
-        >
-          <ChevronLeft size={20} color={STITCH_COLORS.text} />
-        </Pressable>
-        <View className="flex-1">
-          <Text className="text-[18px] font-semibold leading-[24px] text-[#24312B]">
-            Tìm món
-          </Text>
-          <Text className="text-[13px] leading-[18px] text-[#667085]">
-            {formatDateFullVN(date)} · {MEAL_FULL_LABELS[mealType]}
-          </Text>
-        </View>
-      </View>
+      <DiaryHeader
+        title="Tìm món"
+        subtitle={`${formatDateFullVN(date)} · ${MEAL_FULL_LABELS[mealType]}`}
+        backLabel="Quay lại Nhật ký"
+        onBack={onBack}
+      />
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="p-4 pb-8 gap-4"
+        contentContainerClassName="p-ui-md pb-ui-xl gap-ui-md"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {/* Thanh tìm kiếm */}
         <View
-          className={`min-h-[44px] flex-row items-center rounded-[14px] border bg-white px-3 ${
+          className={`min-h-ui-minTouchTarget flex-row items-center rounded-ui-md border bg-white px-3 ${
             searchFocused ? 'border-[#226B4D]' : 'border-[#E3E7E3]'
           }`}
         >
@@ -230,7 +259,7 @@ export function FoodSearchScreen({
             returnKeyType="search"
             autoCorrect={false}
             accessibilityLabel="Tìm kiếm món ăn"
-            className="ml-2 min-h-[44px] flex-1 py-2 text-[14px] leading-[20px] text-[#24312B]"
+            className="ml-ui-sm min-h-ui-minTouchTarget flex-1 py-ui-sm text-ui-bodyMd text-[#24312B]"
           />
           {query.length > 0 ? (
             <Pressable
@@ -238,7 +267,7 @@ export function FoodSearchScreen({
               accessibilityLabel="Xóa từ khóa"
               hitSlop={8}
               onPress={() => setQuery('')}
-              className="h-8 w-8 items-center justify-center rounded-full"
+              className="h-8 w-8 items-center justify-center rounded-ui-round"
             >
               <X size={16} color={STITCH_COLORS.mutedText} />
             </Pressable>
@@ -246,15 +275,15 @@ export function FoodSearchScreen({
         </View>
 
         {/* Lối vào Nhập thủ công & AI gợi ý */}
-        <View className="flex-row gap-2">
+        <View className="flex-row gap-ui-sm">
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Nhập thủ công"
             onPress={onOpenManual}
-            className="min-h-[44px] flex-1 flex-row items-center justify-center gap-1 rounded-[14px] border border-[#E3E7E3] bg-white px-2 py-2 active:bg-[#EEF6F0]"
+            className="min-h-ui-minTouchTarget flex-1 flex-row items-center justify-center gap-ui-xs rounded-ui-md border border-[#E3E7E3] bg-white px-ui-sm py-ui-sm active:bg-[#EEF6F0]"
           >
             <PenLine size={16} color={STITCH_COLORS.primary} />
-            <Text className="text-[12px] font-medium leading-[16px] text-[#24312B]">
+            <Text className="text-ui-labelSm text-[#24312B]">
               Nhập thủ công
             </Text>
           </Pressable>
@@ -262,27 +291,25 @@ export function FoodSearchScreen({
             accessibilityRole="button"
             accessibilityLabel="AI gợi ý"
             onPress={onOpenAiSuggest}
-            className="min-h-[44px] flex-1 flex-row items-center justify-center gap-1 rounded-[14px] bg-[#EEF6F0] px-2 py-2 active:opacity-80"
+            className="min-h-ui-minTouchTarget flex-1 flex-row items-center justify-center gap-ui-xs rounded-ui-md bg-[#EEF6F0] px-ui-sm py-ui-sm active:opacity-80"
           >
             <Sparkles size={16} color={STITCH_COLORS.primary} />
-            <Text className="text-[12px] font-medium leading-[16px] text-[#226B4D]">
-              AI gợi ý
-            </Text>
+            <Text className="text-ui-labelSm text-[#226B4D]">AI gợi ý</Text>
           </Pressable>
         </View>
 
         {/* Hai mục Danh mục / Yêu thích */}
-        <View className="flex-row gap-1 rounded-[14px] border border-[#E3E7E3] bg-white p-1">
+        <View className="flex-row gap-ui-xs rounded-ui-md border border-[#E3E7E3] bg-white p-ui-xs">
           <Pressable
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === 'catalog' }}
             onPress={() => setTab('catalog')}
-            className={`min-h-[44px] flex-1 items-center justify-center rounded-[8px] px-2 ${
+            className={`min-h-ui-minTouchTarget flex-1 items-center justify-center rounded-ui-sm px-ui-sm ${
               tab === 'catalog' ? 'bg-[#226B4D]' : 'bg-white'
             }`}
           >
             <Text
-              className={`text-[12px] font-medium leading-[16px] ${
+              className={`text-ui-labelSm ${
                 tab === 'catalog' ? 'text-white' : 'text-[#667085]'
               }`}
             >
@@ -293,12 +320,12 @@ export function FoodSearchScreen({
             accessibilityRole="tab"
             accessibilityState={{ selected: tab === 'favorites' }}
             onPress={() => setTab('favorites')}
-            className={`min-h-[44px] flex-1 items-center justify-center rounded-[8px] px-2 ${
+            className={`min-h-ui-minTouchTarget flex-1 items-center justify-center rounded-ui-sm px-ui-sm ${
               tab === 'favorites' ? 'bg-[#226B4D]' : 'bg-white'
             }`}
           >
             <Text
-              className={`text-[12px] font-medium leading-[16px] ${
+              className={`text-ui-labelSm ${
                 tab === 'favorites' ? 'text-white' : 'text-[#667085]'
               }`}
             >
@@ -307,61 +334,54 @@ export function FoodSearchScreen({
           </Pressable>
         </View>
 
-        {/* Trạng thái Đang tìm */}
+        {/* Trạng thái Đang tìm / Lỗi / Trống / Kết quả */}
         {loading ? (
-          <View className="items-center gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-6">
+          <View className="items-center gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-lg">
             <ActivityIndicator color={STITCH_COLORS.primary} />
-            <Text className="text-center text-[14px] leading-[20px] text-[#667085]">
+            <Text className="text-center text-ui-bodyMd text-[#667085]">
               Đang tìm món ăn phù hợp...
             </Text>
           </View>
         ) : error ? (
-          /* Trạng thái Lỗi */
-          <View className="gap-2 rounded-[18px] border border-[#B42318]/25 bg-[#FDECEC] p-4">
-            <View className="flex-row items-center gap-2">
+          <View className="gap-ui-sm rounded-ui-lg border border-[#B42318]/25 bg-[#FDECEC] p-ui-md">
+            <View className="flex-row items-center gap-ui-sm">
               <AlertTriangle size={20} color={STITCH_COLORS.danger} />
-              <Text className="flex-1 text-[16px] font-semibold leading-[22px] text-[#B42318]">
+              <Text className="flex-1 text-ui-titleMd text-[#B42318]">
                 Không tải được danh sách món
               </Text>
             </View>
-            <Text className="text-[13px] leading-[18px] text-[#B42318]">
-              {error}
-            </Text>
+            <Text className="text-ui-bodySm text-[#B42318]">{error}</Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => setRetrySeed(value => value + 1)}
-              className="mt-1 min-h-[44px] self-start justify-center rounded-[14px] border border-[#B42318]/30 bg-white px-4 active:opacity-80"
+              className="mt-ui-xs min-h-ui-minTouchTarget self-start justify-center rounded-ui-md border border-[#B42318]/30 bg-white px-ui-md active:opacity-80"
             >
-              <Text className="text-[12px] font-medium text-[#B42318]">
-                Thử lại
-              </Text>
+              <Text className="text-ui-labelSm text-[#B42318]">Thử lại</Text>
             </Pressable>
           </View>
         ) : visibleItems.length === 0 ? (
-          /* Trạng thái Không có kết quả */
-          <View className="items-center gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-6">
+          <View className="items-center gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-lg">
             <SearchX size={28} color={STITCH_COLORS.mutedText} />
-            <Text className="text-center text-[16px] font-semibold leading-[22px] text-[#24312B]">
+            <Text className="text-center text-ui-titleMd text-[#24312B]">
               {tab === 'favorites' && query.trim().length === 0
                 ? 'Chưa có món yêu thích nào'
                 : 'Không tìm thấy món phù hợp'}
             </Text>
-            <Text className="text-center text-[13px] leading-[18px] text-[#667085]">
-              Bạn có thể thử từ khóa khác hoặc nhập thủ công món ăn này.
+            <Text className="text-center text-ui-bodySm text-[#667085]">
+              {tab === 'favorites' && query.trim().length === 0
+                ? 'Chạm biểu tượng trái tim ở màn Khẩu phần món để lưu món hay dùng.'
+                : 'Bạn có thể thử từ khóa khác hoặc nhập thủ công món ăn này.'}
             </Text>
             <Pressable
               accessibilityRole="button"
               onPress={onOpenManual}
-              className="mt-1 min-h-[44px] flex-row items-center justify-center rounded-[14px] bg-[#226B4D] px-4 active:bg-[#18573D]"
+              className="mt-ui-xs min-h-ui-minTouchTarget flex-row items-center justify-center rounded-ui-md bg-[#226B4D] px-ui-md active:bg-[#18573D]"
             >
-              <Text className="text-[12px] font-medium leading-[16px] text-white">
-                Nhập thủ công
-              </Text>
+              <Text className="text-ui-labelSm text-white">Nhập thủ công</Text>
             </Pressable>
           </View>
         ) : (
-          /* Danh sách kết quả */
-          <View className="gap-2">
+          <View className="gap-ui-sm">
             {visibleItems.map((food, index) => {
               const badge =
                 tab === 'favorites'
@@ -376,14 +396,14 @@ export function FoodSearchScreen({
 
               return (
                 <Pressable
-                  key={`${food.id ?? food.nameVi}-${index}`}
+                  key={`${food.id ?? food.favoriteId ?? food.nameVi}-${index}`}
                   accessibilityRole="button"
                   accessibilityLabel={`Chọn món ${food.nameVi}`}
                   onPress={() => onSelectFood(food)}
-                  className="flex-row items-center gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-4 active:border-[#226B4D]"
+                  className="flex-row items-center gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md active:border-[#226B4D]"
                 >
                   <View
-                    className={`h-12 w-12 shrink-0 items-center justify-center rounded-[14px] ${
+                    className={`h-12 w-12 shrink-0 items-center justify-center rounded-ui-md ${
                       badge.official
                         ? 'bg-[#EEF6F0]'
                         : 'border border-[#E3E7E3] bg-[#F8FAF8]'
@@ -399,23 +419,23 @@ export function FoodSearchScreen({
                     />
                   </View>
 
-                  <View className="min-w-0 flex-1 gap-1">
-                    <View className="flex-row items-center justify-between gap-1">
+                  <View className="min-w-0 flex-1 gap-ui-xs">
+                    <View className="flex-row items-center justify-between gap-ui-xs">
                       <Text
                         numberOfLines={1}
-                        className="flex-1 text-[16px] font-semibold leading-[22px] text-[#24312B]"
+                        className="flex-1 text-ui-titleMd text-[#24312B]"
                       >
                         {food.nameVi}
                       </Text>
                       <View
-                        className={`shrink-0 rounded-full px-2 py-1 ${
+                        className={`shrink-0 rounded-ui-round px-ui-sm py-ui-xs ${
                           badge.official
                             ? 'bg-[#EEF6F0]'
                             : 'border border-[#E3E7E3] bg-[#F8FAF8]'
                         }`}
                       >
                         <Text
-                          className={`text-[12px] font-medium leading-[16px] ${
+                          className={`text-ui-labelSm ${
                             badge.official
                               ? 'text-[#226B4D]'
                               : 'text-[#667085]'
@@ -425,7 +445,7 @@ export function FoodSearchScreen({
                         </Text>
                       </View>
                     </View>
-                    <Text className="text-[13px] leading-[18px] text-[#667085]">
+                    <Text className="text-ui-bodySm text-[#667085]">
                       {Math.round(food.kcalPer100g)} kcal / 100g · Đạm{' '}
                       {formatMacroValue(food.proteinPer100g)} · Bột{' '}
                       {formatMacroValue(food.carbsPer100g)} · Béo{' '}

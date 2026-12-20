@@ -28,8 +28,12 @@ export interface WorkoutGoalInput {
 
 export const workoutService = {
   createWorkout: (dto: CreateWorkoutInput) => api.post<Workout>('/workouts', dto),
-  getWorkouts: (date: string) =>
-    api.get<Workout[]>(`/workouts?date=${encodeURIComponent(date)}`),
+  getWorkouts: (date: string, signal?: AbortSignal) =>
+    api.get<Workout[]>(
+      `/workouts?date=${encodeURIComponent(date)}`,
+      true,
+      signal,
+    ),
   deleteWorkout: (id: string) =>
     api.delete<{ message: string }>(`/workouts/${id}`),
   suggest: (query: Record<string, string | number | undefined> = {}) => {

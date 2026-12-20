@@ -6,7 +6,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ChevronLeft } from 'lucide-react-native';
 import AlertTriangle from 'lucide-react-native/icons/triangle-alert';
 import CalendarClock from 'lucide-react-native/icons/calendar-clock';
 import ClipboardCheck from 'lucide-react-native/icons/clipboard-check';
@@ -20,6 +19,7 @@ import {
   type SuggestMenuResult,
 } from '../../../core/services/ai.service';
 import type { MealType } from '../../../core/services/nutrition.service';
+import { DiaryHeader } from '../components';
 import {
   MEAL_FULL_LABELS,
   MEAL_SHORT_LABELS,
@@ -55,7 +55,10 @@ function normalizeGroups(
   return Array.from(map.entries()).map(([meal_type, groupItems]) => ({
     meal_type,
     total_kcal: Math.round(
-      groupItems.reduce((sum, item) => sum + Number(item.estimated_kcal ?? 0), 0),
+      groupItems.reduce(
+        (sum, item) => sum + Number(item.estimated_kcal ?? 0),
+        0,
+      ),
     ),
     items: groupItems,
   }));
@@ -135,50 +138,41 @@ export function AiMealSuggestScreen({
       edges={['top', 'bottom']}
       style={{ backgroundColor: STITCH_COLORS.background }}
     >
-      {/* Header */}
-      <View className="flex-row items-center justify-between gap-2 border-b border-[#E3E7E3] bg-[#F8FAF8] px-4 pb-2 pt-4">
-        <View className="flex-row items-center gap-2">
+      <DiaryHeader
+        title="AI gợi ý bữa ăn"
+        backLabel="Quay lại Tìm món"
+        onBack={onBack}
+        rightSlot={
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Quay lại Tìm món"
-            onPress={onBack}
-            className="h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[14px] border border-[#E3E7E3] bg-white active:bg-[#EEF6F0]"
+            accessibilityLabel="Tạo lại gợi ý"
+            disabled={loading}
+            onPress={() => setReloadSeed(value => value + 1)}
+            className="h-ui-minTouchTarget w-ui-minTouchTarget items-center justify-center rounded-ui-md border border-[#E3E7E3] bg-white active:bg-[#EEF6F0]"
           >
-            <ChevronLeft size={20} color={STITCH_COLORS.text} />
+            <RefreshCw size={18} color={STITCH_COLORS.primary} />
           </Pressable>
-          <Text className="text-[18px] font-semibold leading-[24px] text-[#24312B]">
-            AI gợi ý bữa ăn
-          </Text>
-        </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Tạo lại gợi ý"
-          disabled={loading}
-          onPress={() => setReloadSeed(value => value + 1)}
-          className="h-[44px] w-[44px] items-center justify-center rounded-[14px] border border-[#E3E7E3] bg-white active:bg-[#EEF6F0]"
-        >
-          <RefreshCw size={18} color={STITCH_COLORS.primary} />
-        </Pressable>
-      </View>
+        }
+      />
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="p-4 pb-8 gap-4"
+        contentContainerClassName="p-ui-md pb-ui-xl gap-ui-md"
         showsVerticalScrollIndicator={false}
       >
         {/* Bộ chọn phạm vi (Một bữa / Cả ngày) và Chọn ngày */}
-        <View className="gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-4">
-          <View className="flex-row gap-1 rounded-[14px] border border-[#E3E7E3] bg-[#F8FAF8] p-1">
+        <View className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md">
+          <View className="flex-row gap-ui-xs rounded-ui-md border border-[#E3E7E3] bg-[#F8FAF8] p-ui-xs">
             <Pressable
               accessibilityRole="tab"
               accessibilityState={{ selected: scope === 'meal' }}
               onPress={() => setScope('meal')}
-              className={`min-h-[44px] flex-1 items-center justify-center rounded-[8px] px-2 ${
+              className={`min-h-ui-minTouchTarget flex-1 items-center justify-center rounded-ui-sm px-ui-sm ${
                 scope === 'meal' ? 'bg-[#226B4D]' : 'bg-white'
               }`}
             >
               <Text
-                className={`text-[12px] font-medium leading-[16px] ${
+                className={`text-ui-labelSm ${
                   scope === 'meal' ? 'text-white' : 'text-[#667085]'
                 }`}
               >
@@ -189,12 +183,12 @@ export function AiMealSuggestScreen({
               accessibilityRole="tab"
               accessibilityState={{ selected: scope === 'day' }}
               onPress={() => setScope('day')}
-              className={`min-h-[44px] flex-1 items-center justify-center rounded-[8px] px-2 ${
+              className={`min-h-ui-minTouchTarget flex-1 items-center justify-center rounded-ui-sm px-ui-sm ${
                 scope === 'day' ? 'bg-[#226B4D]' : 'bg-white'
               }`}
             >
               <Text
-                className={`text-[12px] font-medium leading-[16px] ${
+                className={`text-ui-labelSm ${
                   scope === 'day' ? 'text-white' : 'text-[#667085]'
                 }`}
               >
@@ -203,23 +197,23 @@ export function AiMealSuggestScreen({
             </Pressable>
           </View>
 
-          <View className="flex-row items-center justify-between gap-2">
-            <Text className="text-[12px] font-medium leading-[16px] text-[#667085]">
+          <View className="flex-row items-center justify-between gap-ui-sm">
+            <Text className="text-ui-labelSm text-[#667085]">
               Ngày xem gợi ý
             </Text>
-            <View className="flex-row items-center gap-1">
+            <View className="flex-row items-center gap-ui-xs">
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ selected: !isFuture }}
                 onPress={() => setTargetDate(today)}
-                className={`min-h-[44px] items-center justify-center rounded-[8px] border px-2 ${
+                className={`min-h-ui-minTouchTarget items-center justify-center rounded-ui-sm border px-ui-sm ${
                   !isFuture
                     ? 'border-[#226B4D] bg-[#EEF6F0]'
                     : 'border-[#E3E7E3] bg-white'
                 }`}
               >
                 <Text
-                  className={`text-[12px] font-medium leading-[16px] ${
+                  className={`text-ui-labelSm ${
                     !isFuture ? 'text-[#226B4D]' : 'text-[#24312B]'
                   }`}
                 >
@@ -230,14 +224,14 @@ export function AiMealSuggestScreen({
                 accessibilityRole="button"
                 accessibilityState={{ selected: isFuture }}
                 onPress={() => setTargetDate(futureDate)}
-                className={`min-h-[44px] items-center justify-center rounded-[8px] border px-2 ${
+                className={`min-h-ui-minTouchTarget items-center justify-center rounded-ui-sm border px-ui-sm ${
                   isFuture
                     ? 'border-[#226B4D] bg-[#EEF6F0]'
                     : 'border-[#E3E7E3] bg-white'
                 }`}
               >
                 <Text
-                  className={`text-[12px] font-medium leading-[16px] ${
+                  className={`text-ui-labelSm ${
                     isFuture ? 'text-[#226B4D]' : 'text-[#24312B]'
                   }`}
                 >
@@ -249,13 +243,13 @@ export function AiMealSuggestScreen({
         </View>
 
         {/* Nhãn ước tính & Cảnh báo dị ứng */}
-        <View className="gap-1">
+        <View className="gap-ui-xs">
           {allergies.length > 0 ? (
-            <View className="flex-row items-start gap-2 rounded-[14px] border border-[#B42318]/25 bg-[#FDECEC] px-4 py-2">
-              <View className="mt-1">
+            <View className="flex-row items-start gap-ui-sm rounded-ui-md border border-[#B42318]/25 bg-[#FDECEC] px-ui-md py-ui-sm">
+              <View className="mt-ui-xs">
                 <AlertTriangle size={16} color={STITCH_COLORS.danger} />
               </View>
-              <Text className="flex-1 text-[13px] leading-[18px] text-[#B42318]">
+              <Text className="flex-1 text-ui-bodySm text-[#B42318]">
                 Cảnh báo dị ứng: Hồ sơ có dị ứng {allergies.join(', ')}. Hãy
                 kiểm tra lại thành phần trước khi dùng.
               </Text>
@@ -263,18 +257,18 @@ export function AiMealSuggestScreen({
           ) : null}
 
           {isFuture ? (
-            <View className="flex-row items-start gap-2 rounded-[14px] border border-[#E3E7E3] bg-white px-4 py-2">
-              <View className="mt-1">
+            <View className="flex-row items-start gap-ui-sm rounded-ui-md border border-[#E3E7E3] bg-white px-ui-md py-ui-sm">
+              <View className="mt-ui-xs">
                 <CalendarClock size={16} color={STITCH_COLORS.primary} />
               </View>
-              <Text className="flex-1 text-[13px] leading-[18px] text-[#667085]">
+              <Text className="flex-1 text-ui-bodySm text-[#667085]">
                 Ngày tương lai chỉ có thể xem gợi ý tham khảo, không thể ghi
                 nhận “đã ăn” vào Nhật ký.
               </Text>
             </View>
           ) : null}
 
-          <Text className="mt-1 text-[13px] leading-[18px] text-[#667085]">
+          <Text className="mt-ui-xs text-ui-bodySm text-[#667085]">
             Số liệu chỉ là ước tính tham khảo. Nhận gợi ý chưa tự lưu vào Nhật
             ký và không tự thay thế món trong Lịch trình.
           </Text>
@@ -282,51 +276,47 @@ export function AiMealSuggestScreen({
 
         {/* Kết quả gợi ý */}
         {loading ? (
-          <View className="items-center gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-6">
+          <View className="items-center gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-lg">
             <ActivityIndicator color={STITCH_COLORS.primary} />
-            <Text className="text-[14px] leading-[20px] text-[#667085]">
+            <Text className="text-ui-bodyMd text-[#667085]">
               Đang tạo gợi ý bữa ăn phù hợp...
             </Text>
           </View>
         ) : error ? (
-          <View className="gap-2 rounded-[18px] border border-[#B42318]/25 bg-[#FDECEC] p-4">
-            <View className="flex-row items-center gap-2">
+          <View className="gap-ui-sm rounded-ui-lg border border-[#B42318]/25 bg-[#FDECEC] p-ui-md">
+            <View className="flex-row items-center gap-ui-sm">
               <AlertTriangle size={20} color={STITCH_COLORS.danger} />
-              <Text className="flex-1 text-[16px] font-semibold leading-[22px] text-[#B42318]">
+              <Text className="flex-1 text-ui-titleMd text-[#B42318]">
                 Không thể tải gợi ý AI
               </Text>
             </View>
-            <Text className="text-[13px] leading-[18px] text-[#B42318]">
-              {error}
-            </Text>
+            <Text className="text-ui-bodySm text-[#B42318]">{error}</Text>
             <Pressable
               accessibilityRole="button"
               onPress={() => setReloadSeed(value => value + 1)}
-              className="mt-1 min-h-[44px] self-start justify-center rounded-[14px] border border-[#B42318]/30 bg-white px-4 active:opacity-80"
+              className="mt-ui-xs min-h-ui-minTouchTarget self-start justify-center rounded-ui-md border border-[#B42318]/30 bg-white px-ui-md active:opacity-80"
             >
-              <Text className="text-[12px] font-medium text-[#B42318]">
-                Thử lại
-              </Text>
+              <Text className="text-ui-labelSm text-[#B42318]">Thử lại</Text>
             </Pressable>
           </View>
         ) : groups.length === 0 ? (
-          <View className="items-center gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-6">
-            <Text className="text-[16px] font-semibold text-[#24312B]">
+          <View className="items-center gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-lg">
+            <Text className="text-ui-titleMd text-[#24312B]">
               Chưa có món gợi ý
             </Text>
-            <Text className="text-center text-[13px] text-[#667085]">
+            <Text className="text-center text-ui-bodySm text-[#667085]">
               Nhấn làm mới để AI đề xuất thực đơn khác phù hợp hơn.
             </Text>
           </View>
         ) : (
           groups.map(group => (
-            <View key={group.meal_type} className="gap-2">
+            <View key={group.meal_type} className="gap-ui-sm">
               <View className="flex-row items-center justify-between">
-                <Text className="text-[18px] font-semibold leading-[24px] text-[#24312B]">
+                <Text className="text-ui-headlineMd text-[#24312B]">
                   {MEAL_FULL_LABELS[group.meal_type]} gợi ý
                 </Text>
-                <View className="rounded-full bg-[#EEF6F0] px-2 py-1">
-                  <Text className="text-[12px] font-medium leading-[16px] text-[#226B4D]">
+                <View className="rounded-ui-round bg-[#EEF6F0] px-ui-sm py-ui-xs">
+                  <Text className="text-ui-labelSm text-[#226B4D]">
                     Ước tính AI
                   </Text>
                 </View>
@@ -345,27 +335,27 @@ export function AiMealSuggestScreen({
                 return (
                   <View
                     key={`${group.meal_type}-${item.food_name_vi}-${idx}`}
-                    className="gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-4"
+                    className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md"
                   >
-                    <View className="gap-1">
-                      <Text className="text-[16px] font-semibold leading-[22px] text-[#24312B]">
+                    <View className="gap-ui-xs">
+                      <Text className="text-ui-titleMd text-[#24312B]">
                         {item.food_name_vi}
                       </Text>
-                      <Text className="text-[13px] leading-[18px] text-[#667085]">
+                      <Text className="text-ui-bodySm text-[#667085]">
                         Ước tính: {weightPart}
                         {Math.round(item.estimated_kcal)} kcal
                         {proteinPart}
                       </Text>
                       {item.reason ? (
-                        <Text className="text-[12px] leading-[16px] text-[#667085]">
+                        <Text className="text-ui-labelSm text-[#667085]">
                           {item.reason}
                         </Text>
                       ) : null}
                     </View>
 
                     {isFuture ? (
-                      <View className="min-h-[44px] flex-row items-center justify-center rounded-[14px] border border-[#E3E7E3] bg-[#F8FAF8] px-4">
-                        <Text className="text-[12px] font-medium leading-[16px] text-[#667085]">
+                      <View className="min-h-ui-minTouchTarget flex-row items-center justify-center rounded-ui-md border border-[#E3E7E3] bg-[#F8FAF8] px-ui-md">
+                        <Text className="text-ui-labelSm text-[#667085]">
                           Không ghi “đã ăn” cho ngày tương lai
                         </Text>
                       </View>
@@ -380,13 +370,13 @@ export function AiMealSuggestScreen({
                             targetDate,
                           )
                         }
-                        className="min-h-[44px] flex-row items-center justify-center gap-1 rounded-[14px] bg-[#226B4D] px-4 active:bg-[#18573D]"
+                        className="min-h-ui-minTouchTarget flex-row items-center justify-center gap-ui-xs rounded-ui-md bg-[#226B4D] px-ui-md active:bg-[#18573D]"
                       >
                         <ClipboardCheck
                           size={16}
                           color={STITCH_COLORS.onPrimary}
                         />
-                        <Text className="text-[12px] font-medium leading-[16px] text-white">
+                        <Text className="text-ui-labelSm text-white">
                           Chọn &amp; kiểm tra khẩu phần
                         </Text>
                       </Pressable>

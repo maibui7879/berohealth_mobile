@@ -9,7 +9,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { ChevronLeft } from 'lucide-react-native';
 import CalendarCheck from 'lucide-react-native/icons/calendar-check';
 import RotateCcw from 'lucide-react-native/icons/rotate-ccw';
 import { ConfirmDialog, Screen } from '../../../components';
@@ -20,6 +19,7 @@ import {
   type MealItemInput,
   type MealType,
 } from '../../../core/services/nutrition.service';
+import { DiaryHeader } from '../components';
 import {
   MEAL_FULL_LABELS,
   MEAL_SHORT_LABELS,
@@ -90,7 +90,7 @@ export function MealDetailScreen({
   onBack: () => void;
   onUpdated: () => void;
   onDeleted: () => void;
-  onRelogToPlan: () => void;
+  onRelogToPlan: (planDate: string) => void;
 }) {
   const mealId = getMealId(meal);
   const mealType: MealType = meal.meal_type ?? 'LUNCH';
@@ -246,7 +246,7 @@ export function MealDetailScreen({
         // Bữa có thể vẫn đang mở, không cần chặn chuyển hướng
       }
       setConfirmMode(null);
-      onRelogToPlan();
+      onRelogToPlan(planLink.date || date);
     } catch (reason) {
       setConfirmMode(null);
       setError(
@@ -266,20 +266,11 @@ export function MealDetailScreen({
       edges={['top', 'bottom']}
       style={{ backgroundColor: STITCH_COLORS.background }}
     >
-      {/* Header */}
-      <View className="flex-row items-center gap-2 border-b border-[#E3E7E3] bg-[#F8FAF8] px-4 pb-2 pt-4">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Quay lại Nhật ký"
-          onPress={onBack}
-          className="h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[14px] border border-[#E3E7E3] bg-white active:bg-[#EEF6F0]"
-        >
-          <ChevronLeft size={20} color={STITCH_COLORS.text} />
-        </Pressable>
-        <Text className="text-[18px] font-semibold leading-[24px] text-[#24312B]">
-          Chi tiết bản ghi
-        </Text>
-      </View>
+      <DiaryHeader
+        title="Chi tiết bản ghi"
+        backLabel="Quay lại Nhật ký"
+        onBack={onBack}
+      />
 
       <KeyboardAvoidingView
         className="flex-1"
@@ -287,28 +278,27 @@ export function MealDetailScreen({
       >
         <ScrollView
           className="flex-1"
-          contentContainerClassName="p-4 pb-6 gap-4"
+          contentContainerClassName="p-ui-md pb-ui-lg gap-ui-md"
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
           {!isPlanRecord ? (
-            /* Trường hợp 1: Món ghi tự do */
             <>
-              <View className="gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-4">
-                <View className="flex-row items-center justify-between gap-2">
-                  <Text className="text-[12px] font-medium leading-[16px] text-[#667085]">
+              <View className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md">
+                <View className="flex-row items-center justify-between gap-ui-sm">
+                  <Text className="text-ui-labelSm text-[#667085]">
                     {formatDateFullVN(date)} · {MEAL_FULL_LABELS[mealType]}
                   </Text>
-                  <View className="rounded-full border border-[#E3E7E3] bg-[#F8FAF8] px-2 py-1">
-                    <Text className="text-[12px] font-medium leading-[16px] text-[#667085]">
+                  <View className="rounded-ui-round border border-[#E3E7E3] bg-[#F8FAF8] px-ui-sm py-ui-xs">
+                    <Text className="text-ui-labelSm text-[#667085]">
                       Ghi tự do
                     </Text>
                   </View>
                 </View>
-                <Text className="text-[18px] font-semibold leading-[24px] text-[#24312B]">
+                <Text className="text-ui-headlineMd text-[#24312B]">
                   Bữa {mealLabelLower} tự chọn ({items.length} món)
                 </Text>
-                <Text className="text-[13px] leading-[18px] text-[#667085]">
+                <Text className="text-ui-bodySm text-[#667085]">
                   Hiển thị đủ các món trong bản ghi để khi chỉnh sửa không làm
                   mất món còn lại.
                 </Text>
@@ -317,19 +307,19 @@ export function MealDetailScreen({
               {items.map((entry, idx) => (
                 <View
                   key={`${entry.original.id ?? entry.original.food_name_vi}-${idx}`}
-                  className="gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-4"
+                  className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md"
                 >
-                  <View className="flex-row items-center justify-between gap-2">
-                    <Text className="flex-1 text-[16px] font-semibold leading-[22px] text-[#24312B]">
+                  <View className="flex-row items-center justify-between gap-ui-sm">
+                    <Text className="flex-1 text-ui-titleMd text-[#24312B]">
                       {idx + 1}. {entry.original.food_name_vi || 'Món ăn'}
                     </Text>
-                    <Text className="text-[12px] font-medium leading-[16px] text-[#226B4D]">
+                    <Text className="text-ui-labelSm text-[#226B4D]">
                       {Math.round(Number(entry.kcalText) || 0)} kcal
                     </Text>
                   </View>
 
-                  <View className="flex-row items-center justify-between gap-2">
-                    <Text className="text-[13px] leading-[18px] text-[#667085]">
+                  <View className="flex-row items-center justify-between gap-ui-sm">
+                    <Text className="text-ui-bodySm text-[#667085]">
                       Khối lượng (g)
                     </Text>
                     <TextInput
@@ -339,13 +329,13 @@ export function MealDetailScreen({
                       placeholder="—"
                       placeholderTextColor={STITCH_COLORS.mutedText}
                       accessibilityLabel={`Khối lượng món ${idx + 1}`}
-                      className="min-h-[44px] w-24 rounded-[14px] border border-[#E3E7E3] bg-white px-2 text-right text-[14px] text-[#24312B]"
+                      className="min-h-ui-minTouchTarget w-24 rounded-ui-md border border-[#E3E7E3] bg-white px-ui-sm text-right text-ui-bodyMd text-[#24312B]"
                     />
                   </View>
 
                   {!entry.hasBaseWeight ? (
-                    <View className="flex-row items-center justify-between gap-2">
-                      <Text className="text-[13px] leading-[18px] text-[#667085]">
+                    <View className="flex-row items-center justify-between gap-ui-sm">
+                      <Text className="text-ui-bodySm text-[#667085]">
                         Calo (kcal)
                       </Text>
                       <TextInput
@@ -355,7 +345,7 @@ export function MealDetailScreen({
                         placeholder="0"
                         placeholderTextColor={STITCH_COLORS.mutedText}
                         accessibilityLabel={`Calo món ${idx + 1}`}
-                        className="min-h-[44px] w-24 rounded-[14px] border border-[#E3E7E3] bg-white px-2 text-right text-[14px] text-[#24312B]"
+                        className="min-h-ui-minTouchTarget w-24 rounded-ui-md border border-[#E3E7E3] bg-white px-ui-sm text-right text-ui-bodyMd text-[#24312B]"
                       />
                     </View>
                   ) : null}
@@ -363,34 +353,33 @@ export function MealDetailScreen({
               ))}
             </>
           ) : (
-            /* Trường hợp 2: Món liên kết kế hoạch */
             <>
-              <View className="gap-2 rounded-[18px] border border-[#E3E7E3] bg-white p-4">
-                <View className="flex-row items-center justify-between gap-2">
-                  <Text className="text-[12px] font-medium leading-[16px] text-[#667085]">
+              <View className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md">
+                <View className="flex-row items-center justify-between gap-ui-sm">
+                  <Text className="text-ui-labelSm text-[#667085]">
                     {formatDateFullVN(date)} · {MEAL_FULL_LABELS[mealType]}
                   </Text>
-                  <View className="flex-row items-center gap-1 rounded-full bg-[#EEF6F0] px-2 py-1">
+                  <View className="flex-row items-center gap-ui-xs rounded-ui-round bg-[#EEF6F0] px-ui-sm py-ui-xs">
                     <CalendarCheck size={14} color={STITCH_COLORS.primary} />
-                    <Text className="text-[12px] font-medium leading-[16px] text-[#226B4D]">
+                    <Text className="text-ui-labelSm text-[#226B4D]">
                       Từ lịch trình
                     </Text>
                   </View>
                 </View>
-                <Text className="text-[18px] font-semibold leading-[24px] text-[#24312B]">
+                <Text className="text-ui-headlineMd text-[#24312B]">
                   {getMealTitle(meal)}
                 </Text>
-                <Text className="text-[14px] leading-[20px] text-[#667085]">
+                <Text className="text-ui-bodyMd text-[#667085]">
                   Thực tế đã ghi: {getMealWeightDisplay(meal)} ·{' '}
                   {Math.round(meal.meal_kcal ?? 0)} kcal
                 </Text>
               </View>
 
-              <View className="gap-1 rounded-[14px] border border-[#226B4D]/20 bg-[#EEF6F0] p-4">
-                <Text className="text-[12px] font-semibold leading-[16px] text-[#226B4D]">
+              <View className="gap-ui-xs rounded-ui-md border border-[#226B4D]/20 bg-[#EEF6F0] p-ui-md">
+                <Text className="text-ui-labelSm font-semibold text-[#226B4D]">
                   Quy tắc bản ghi từ lịch trình
                 </Text>
-                <Text className="text-[13px] leading-[18px] text-[#226B4D]">
+                <Text className="text-ui-bodySm text-[#226B4D]">
                   Để chỉnh lại khẩu phần món liên kết kế hoạch, hãy dùng thao
                   tác Ghi nhận lại (xác nhận xóa bản cũ, mở lại bữa nếu đang
                   đóng rồi nhập lại ở luồng kế hoạch).
@@ -400,26 +389,24 @@ export function MealDetailScreen({
           )}
 
           {error ? (
-            <View className="rounded-[14px] border border-[#B42318]/25 bg-[#FDECEC] px-4 py-3">
-              <Text className="text-[13px] leading-[18px] text-[#B42318]">
-                {error}
-              </Text>
+            <View className="rounded-ui-md border border-[#B42318]/25 bg-[#FDECEC] px-ui-md py-3">
+              <Text className="text-ui-bodySm text-[#B42318]">{error}</Text>
             </View>
           ) : null}
         </ScrollView>
 
         {/* Hành động đáy */}
         {!isPlanRecord ? (
-          <View className="border-t border-[#E3E7E3] bg-white p-4">
-            <View className="flex-row gap-2">
+          <View className="border-t border-[#E3E7E3] bg-white p-ui-md">
+            <View className="flex-row gap-ui-sm">
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Xóa bản ghi"
                 disabled={busy}
                 onPress={() => setConfirmMode('delete')}
-                className="min-h-[44px] flex-1 items-center justify-center rounded-[14px] bg-[#FDECEC] px-2 active:opacity-80"
+                className="min-h-ui-minTouchTarget flex-1 items-center justify-center rounded-ui-md bg-[#FDECEC] px-ui-sm active:opacity-80"
               >
-                <Text className="text-[15px] font-semibold leading-[20px] text-[#B42318]">
+                <Text className="text-ui-labelLg text-[#B42318]">
                   Xóa bản ghi
                 </Text>
               </Pressable>
@@ -430,7 +417,7 @@ export function MealDetailScreen({
                 onPress={() => {
                   handleSaveFreeChanges();
                 }}
-                className="min-h-[44px] flex-1 flex-row items-center justify-center gap-1 rounded-[14px] bg-[#226B4D] px-2 active:bg-[#18573D]"
+                className="min-h-ui-minTouchTarget flex-1 flex-row items-center justify-center gap-ui-xs rounded-ui-md bg-[#226B4D] px-ui-sm active:bg-[#18573D]"
               >
                 {busy ? (
                   <ActivityIndicator
@@ -438,31 +425,26 @@ export function MealDetailScreen({
                     size="small"
                   />
                 ) : null}
-                <Text className="text-[15px] font-semibold leading-[20px] text-white">
-                  Lưu thay đổi
-                </Text>
+                <Text className="text-ui-labelLg text-white">Lưu thay đổi</Text>
               </Pressable>
             </View>
           </View>
         ) : (
-          <View className="border-t border-[#E3E7E3] bg-white p-4">
+          <View className="border-t border-[#E3E7E3] bg-white p-ui-md">
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Ghi nhận lại"
               disabled={busy}
               onPress={() => setConfirmMode('relog')}
-              className="min-h-[44px] flex-row items-center justify-center gap-1 rounded-[14px] bg-[#226B4D] px-4 active:bg-[#18573D]"
+              className="min-h-ui-minTouchTarget flex-row items-center justify-center gap-ui-xs rounded-ui-md bg-[#226B4D] px-ui-md active:bg-[#18573D]"
             >
               <RotateCcw size={16} color={STITCH_COLORS.onPrimary} />
-              <Text className="text-[15px] font-semibold leading-[20px] text-white">
-                Ghi nhận lại
-              </Text>
+              <Text className="text-ui-labelLg text-white">Ghi nhận lại</Text>
             </Pressable>
           </View>
         )}
       </KeyboardAvoidingView>
 
-      {/* Modal xác nhận xóa hoặc ghi nhận lại */}
       <ConfirmDialog
         visible={confirmMode !== null}
         title={

@@ -494,11 +494,13 @@ export const nutritionService = {
     api.post<MealResponse>('/nutrition/meals', dto),
   updateMeal: (id: string, dto: UpdateMealInput) =>
     api.patch<MealResponse>(`/nutrition/meals/${encodeURIComponent(id)}`, dto),
-  getDailyDashboard: (date?: string) =>
+  getDailyDashboard: (date?: string, signal?: AbortSignal) =>
     api.get<DailyDashboard>(
       `/nutrition/daily${date ? `?date=${encodeURIComponent(date)}` : ''}`,
+      true,
+      signal,
     ),
-  searchHistory: (query: HistoryQuery) => {
+  searchHistory: (query: HistoryQuery, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (query.startDate) params.set('startDate', query.startDate);
     if (query.endDate) params.set('endDate', query.endDate);
@@ -507,6 +509,8 @@ export const nutritionService = {
     const queryString = params.toString();
     return api.get<DiaryMeal[]>(
       `/nutrition/history${queryString ? `?${queryString}` : ''}`,
+      true,
+      signal,
     );
   },
   suggest: (query: SuggestFoodQuery = {}) => {
@@ -533,7 +537,8 @@ export const nutritionService = {
     api.delete<{ message: string }>(`/nutrition/meals/${id}`),
   getWeeklyStats: () =>
     api.get<WeeklyNutritionStat[]>('/nutrition/stats/weekly'),
-  getMacroTargets: () => api.get<MacroTargets>('/nutrition/targets'),
+  getMacroTargets: (signal?: AbortSignal) =>
+    api.get<MacroTargets>('/nutrition/targets', true, signal),
   createPlan: (dto: NutritionPlanInput) =>
     api.post<{ message: string; plan: NutritionPlan }>('/nutrition/plans', dto),
   listPlans: (query?: NutritionPlanQuery, signal?: AbortSignal) => {
