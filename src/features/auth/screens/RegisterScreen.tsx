@@ -24,6 +24,8 @@ import { AuthLayout } from '../../../layouts';
 import { useGoogleLogin } from '../hooks/useGoogleLogin';
 import type { RegisterRequestOtpInput } from '../../../core/services';
 
+const GOOGLE_AUTH_ENABLED = true;
+
 export interface RegisterScreenProps {
   onOtpRequested?: (input: RegisterRequestOtpInput) => void | Promise<void>;
   onGoogleRegistered?: () => void | Promise<void>;
@@ -185,7 +187,7 @@ export function RegisterScreen({
               <View style={styles.separatorLine} />
             </View>
             <Button
-              disabled={busy}
+              disabled={!GOOGLE_AUTH_ENABLED || busy}
               fullWidth
               loading={googleLoading}
               onPress={handleGoogleRegister}
@@ -194,6 +196,13 @@ export function RegisterScreen({
             >
               Google
             </Button>
+            {!GOOGLE_AUTH_ENABLED ? (
+              <Alert
+                message="Đăng ký bằng Google tạm thời không khả dụng. Vui lòng dùng email và mật khẩu."
+                style={styles.error}
+                tone="warning"
+              />
+            ) : null}
           </View>
 
           <Text style={styles.legalCopy}>

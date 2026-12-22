@@ -44,7 +44,12 @@ function getErrorMessage(error: unknown) {
     }
   }
 
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    if (error.message.toLowerCase().includes('non-recoverable')) {
+      return 'Đăng nhập Google chưa được cấu hình đúng trên thiết bị này. Vui lòng dùng email/mật khẩu hoặc liên hệ quản trị viên.';
+    }
+    return error.message;
+  }
   return 'Đăng nhập Google thất bại. Vui lòng thử lại.';
 }
 
