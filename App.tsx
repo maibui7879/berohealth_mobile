@@ -223,6 +223,7 @@ function AppContent() {
       }),
     ]).start(() => {
       setIsLogoMorphing(false);
+      setSharedLogoActive(false);
       Animated.parallel([
         Animated.timing(transition, {
           toValue: 1,
@@ -320,6 +321,7 @@ function AppContent() {
           onGoogleRegistered={handleAuthenticated}
           onOtpRequested={input => {
             setRegistrationInput(input);
+            setSharedLogoActive(false);
             setScreen('registerOtp');
           }}
         />
@@ -339,6 +341,7 @@ function AppContent() {
           onBack={() => setScreen('login')}
           onOtpRequested={email => {
             setRecoveryEmail(email);
+            setSharedLogoActive(false);
             setScreen('forgotOtp');
           }}
         />
@@ -379,8 +382,14 @@ function AppContent() {
         >
           <LoginScreen
             onAuthenticated={handleAuthenticated}
-            onForgotPassword={() => setScreen('forgotPassword')}
-            onRegister={() => setScreen('register')}
+            onForgotPassword={() => {
+              setSharedLogoActive(false);
+              setScreen('forgotPassword');
+            }}
+            onRegister={() => {
+              setSharedLogoActive(false);
+              setScreen('register');
+            }}
             transition={transition}
             hideLogoDuringMorph={sharedLogoActive && Boolean(splashLogoLayout)}
             onLogoLayout={handleLoginLogoLayout}
@@ -405,6 +414,7 @@ function AppContent() {
         />
       ) : (
         <MainLayout
+          userName={user?.profile?.full_name}
           onOpenNotifications={() => setOpenNotificationsOnMain(true)}
           openNotifications={openNotificationsOnMain}
           onNotificationsOpened={() => setOpenNotificationsOnMain(false)}

@@ -10,6 +10,7 @@ import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
 import { ChangePasswordScreen } from '../features/settings/screens/ChangePasswordScreen';
 import { ScanScreen } from '../features/scan/screens';
 import { ScheduleScreen } from '../features/schedule/screens';
+import { HomeScreen } from '../features/home/screens';
 import {
   ChatLayout,
   HomeLayout,
@@ -31,6 +32,7 @@ export function MainLayout({
   openNotifications = false,
   onNotificationsOpened,
   unreadNotificationCount = 0,
+  userName,
 }: {
   onLogout: () => void;
   onOpenChat?: () => void;
@@ -38,6 +40,7 @@ export function MainLayout({
   openNotifications?: boolean;
   onNotificationsOpened?: () => void;
   unreadNotificationCount?: number;
+  userName?: string | null;
 }) {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showScan, setShowScan] = useState(false);
@@ -76,6 +79,9 @@ export function MainLayout({
           ? 'Kế hoạch'
           : 'Cá nhân',
       );
+  const homeTitle = userName?.trim()
+    ? `Chào ${userName.trim().split(/\s+/).pop()}`
+    : 'Chào bạn';
   const content = showChat ? (
     <ChatScreen
       onBack={() => setShowChat(false)}
@@ -105,6 +111,13 @@ export function MainLayout({
         setScheduleSubscreen(false);
         setActiveTab('profile');
       }}
+    />
+  ) : activeTab === 'home' ? (
+    <HomeScreen
+      onOpenDiary={() => setActiveTab('diary')}
+      onOpenSchedule={() => setActiveTab('plans')}
+      onOpenScan={() => setShowScan(true)}
+      onOpenWorkout={() => setActiveTab('diary')}
     />
   ) : (
     <View className="flex-1 justify-center px-6">
@@ -150,7 +163,7 @@ export function MainLayout({
             {content}
           </StandardLayout>
         ) : activeTab === 'home' && !showScan ? (
-          <HomeLayout title={title} actions={actions}>
+          <HomeLayout title={homeTitle} actions={actions}>
             {content}
           </HomeLayout>
         ) : activeTab === 'plans' && !showScan ? (

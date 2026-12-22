@@ -26,6 +26,8 @@ import { useTranslation } from '../../../core/i18n/I18nProvider';
 import { BrandLogo } from '../components/BrandLogo';
 import { AuthLayout } from '../../../layouts';
 
+const GOOGLE_AUTH_ENABLED = true;
+
 export interface LoginScreenProps {
   onAuthenticated?: () => void | Promise<void>;
   onForgotPassword?: () => void;
@@ -164,7 +166,7 @@ export function LoginScreen({
 
             <Button
               accessibilityLabel={t('Tiếp tục với Google')}
-              disabled={isLoading}
+              disabled={!GOOGLE_AUTH_ENABLED || isLoading}
               fullWidth
               loading={googleLoading}
               onPress={handleGoogleLogin}
@@ -173,6 +175,13 @@ export function LoginScreen({
             >
               Google
             </Button>
+            {!GOOGLE_AUTH_ENABLED ? (
+              <Alert
+                message="Đăng nhập Google tạm thời không khả dụng. Vui lòng dùng email và mật khẩu."
+                style={styles.error}
+                tone="warning"
+              />
+            ) : null}
             {googleError ? (
               <Alert
                 accessibilityLabel={t('Lỗi đăng nhập Google')}
