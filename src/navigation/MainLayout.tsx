@@ -108,7 +108,6 @@ export function MainLayout({
   ) : activeTab === 'diary' ? (
     <DiaryScreen
       initialTab={diaryInitialTab}
-      onOpenChat={actions.onChat}
       onSubscreenChange={setDiarySubscreen}
       onOpenPlan={targetDate => {
         setDiarySubscreen(false);
