@@ -28,6 +28,9 @@ import {
   getMealId,
   getMealTitle,
   getMealWeightDisplay,
+  parseStrictInteger,
+  parseStrictNumber,
+  translateDiaryError,
   type PlanCheckInLink,
 } from '../diary-helpers';
 
@@ -145,48 +148,67 @@ export function MealDetailScreen({
     if (busy || !mealId) return;
     const payloadItems: MealItemInput[] = [];
 
-    for (const entry of items) {
-      const kcal = Number(entry.kcalText.replace(',', '.'));
-      if (!Number.isFinite(kcal) || kcal < 0) {
-        setError('Vui lòng nhập số calo hợp lệ cho từng món.');
+    for (let i = 0; i < items.length; i++) {
+      const entry = items[i];
+      const itemLabel = entry.original.food_name_vi || `Món ${i + 1}`;
+      const parsedKcal = parseStrictInteger(entry.kcalText, {
+        min: 0,
+        max: 20000,
+      });
+      if (!parsedKcal.ok) {
+        setError(
+          parsedKcal.reason === 'decimal'
+            ? `Calo của “${itemLabel}” vui lòng nhập số nguyên không âm, không nhập số thập phân.`
+            : `Vui lòng nhập số calo hợp lệ (0–20.000 kcal) cho “${itemLabel}”.`,
+        );
         return;
       }
-      const weightTrimmed = entry.weightText.trim().replace(',', '.');
-      const parsedWeight = weightTrimmed ? Number(weightTrimmed) : null;
-      if (
-        parsedWeight !== null &&
-        (!Number.isFinite(parsedWeight) || parsedWeight < 0)
-      ) {
-        setError('Vui lòng nhập khối lượng hợp lệ.');
-        return;
+
+      let parsedWeight: number | null = null;
+      if (entry.weightText.trim()) {
+        const weightCheck = parseStrictNumber(entry.weightText, {
+          min: 0.1,
+          max: 10000,
+          allowZero: false,
+        });
+        if (!weightCheck.ok) {
+          setError(
+            weightCheck.reason === 'range'
+              ? `Khối lượng của “${itemLabel}” phải lớn hơn 0 và tối đa 10.000g.`
+              : `Khối lượng của “${itemLabel}” phải là số hợp lệ.`,
+          );
+          return;
+        }
+        parsedWeight = Math.round(weightCheck.value * 10) / 10;
       }
 
       const baseWeight = entry.original.weight_g;
       const canScale =
         entry.hasBaseWeight &&
         typeof baseWeight === 'number' &&
-        baseWeight > 0 &&
-        parsedWeight !== null;
+        baseWeight > 0;
 
       payloadItems.push({
         food_name_vi: entry.original.food_name_vi || 'Món ăn',
         food_name_en: entry.original.food_name_en ?? undefined,
-        estimated_kcal: Math.round(kcal),
-        weight_g:
-          parsedWeight !== null && parsedWeight > 0 ? parsedWeight : null,
+        estimated_kcal: parsedKcal.value,
+        weight_g: parsedWeight,
         amount_unit:
-          parsedWeight !== null && parsedWeight > 0
+          parsedWeight !== null
             ? entry.original.amount_unit ?? 'g'
             : undefined,
-        protein_g: canScale
-          ? scaleByWeight(entry.original.protein_g, baseWeight, parsedWeight)
-          : entry.original.protein_g ?? null,
-        carbs_g: canScale
-          ? scaleByWeight(entry.original.carbs_g, baseWeight, parsedWeight)
-          : entry.original.carbs_g ?? null,
-        fat_g: canScale
-          ? scaleByWeight(entry.original.fat_g, baseWeight, parsedWeight)
-          : entry.original.fat_g ?? null,
+        protein_g:
+          canScale && parsedWeight !== null
+            ? scaleByWeight(entry.original.protein_g, baseWeight, parsedWeight)
+            : entry.original.protein_g ?? null,
+        carbs_g:
+          canScale && parsedWeight !== null
+            ? scaleByWeight(entry.original.carbs_g, baseWeight, parsedWeight)
+            : entry.original.carbs_g ?? null,
+        fat_g:
+          canScale && parsedWeight !== null
+            ? scaleByWeight(entry.original.fat_g, baseWeight, parsedWeight)
+            : entry.original.fat_g ?? null,
         is_allergen: Boolean(entry.original.is_allergen),
         warnings: entry.original.warnings ?? [],
       });
@@ -202,9 +224,10 @@ export function MealDetailScreen({
       onUpdated();
     } catch (reason) {
       setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Không thể lưu thay đổi. Vui lòng thử lại.',
+        translateDiaryError(
+          reason,
+          'Không thể lưu thay đổi. Vui lòng thử lại.',
+        ),
       );
     } finally {
       setBusy(false);
@@ -222,9 +245,10 @@ export function MealDetailScreen({
     } catch (reason) {
       setConfirmMode(null);
       setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Không thể xóa bản ghi. Vui lòng thử lại.',
+        translateDiaryError(
+          reason,
+          'Không thể xóa bản ghi. Vui lòng thử lại.',
+        ),
       );
     } finally {
       setBusy(false);
@@ -250,9 +274,10 @@ export function MealDetailScreen({
     } catch (reason) {
       setConfirmMode(null);
       setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Không thể thực hiện ghi nhận lại. Vui lòng thử lại.',
+        translateDiaryError(
+          reason,
+          'Không thể thực hiện ghi nhận lại. Vui lòng thử lại.',
+        ),
       );
     } finally {
       setBusy(false);

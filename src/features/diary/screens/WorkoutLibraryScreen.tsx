@@ -19,6 +19,7 @@ import {
   WORKOUT_ACTIVITY_ORDER,
   WORKOUT_LABELS,
   normalizeExerciseTemplate,
+  translateDiaryError,
   type NormalizedExerciseTemplate,
 } from '../diary-helpers';
 
@@ -68,9 +69,10 @@ export function WorkoutLibraryScreen({
       .catch(reason => {
         if (controller.signal.aborted) return;
         setError(
-          reason instanceof Error
-            ? reason.message
-            : 'Vui lòng kiểm tra kết nối mạng và thử lại.',
+          translateDiaryError(
+            reason,
+            'Vui lòng kiểm tra kết nối mạng và thử lại.',
+          ),
         );
         setTemplates([]);
       })

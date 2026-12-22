@@ -31,6 +31,7 @@ import {
   normalizeCatalogFood,
   normalizeFavoriteFood,
   resolveSourceMeta,
+  translateDiaryError,
   type NormalizedFoodOption,
 } from '../diary-helpers';
 
@@ -143,9 +144,10 @@ export function FoodSearchScreen({
       } catch (reason) {
         if (signal.aborted || seq !== requestSeq.current) return;
         setError(
-          reason instanceof Error
-            ? reason.message
-            : 'Vui lòng kiểm tra kết nối mạng và thử lại.',
+          translateDiaryError(
+            reason,
+            'Vui lòng kiểm tra kết nối mạng và thử lại.',
+          ),
         );
         setCatalogItems([]);
       } finally {
@@ -171,9 +173,10 @@ export function FoodSearchScreen({
       } catch (reason) {
         if (signal.aborted || seq !== requestSeq.current) return;
         setError(
-          reason instanceof Error
-            ? reason.message
-            : 'Vui lòng kiểm tra kết nối mạng và thử lại.',
+          translateDiaryError(
+            reason,
+            'Vui lòng kiểm tra kết nối mạng và thử lại.',
+          ),
         );
         setFavoriteItems([]);
       } finally {

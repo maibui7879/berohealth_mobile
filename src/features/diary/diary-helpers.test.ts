@@ -13,7 +13,10 @@ import {
   normalizeCatalogFood,
   normalizeExerciseTemplate,
   normalizeFavoriteFood,
+  parseStrictInteger,
+  parseStrictNumber,
   shiftIsoDate,
+  translateDiaryError,
 } from './diary-helpers';
 import type {
   DiaryMeal,
@@ -197,5 +200,79 @@ describe('diary-helpers', () => {
       'Đi bộ nhanh ngoài trời',
     );
     expect(getWorkoutDisplayTitle(workout, null)).toBe('Chạy bộ');
+  });
+
+  test('validates strict integer and decimal inputs cleanly', () => {
+    expect(parseStrictInteger('180', { min: 1, max: 10000 })).toEqual({
+      ok: true,
+      value: 180,
+    });
+    expect(parseStrictInteger('12.5', { min: 1 })).toEqual({
+      ok: false,
+      reason: 'decimal',
+    });
+    expect(parseStrictInteger('12,5', { min: 1 })).toEqual({
+      ok: false,
+      reason: 'decimal',
+    });
+    expect(parseStrictInteger('0', { min: 1 })).toEqual({
+      ok: false,
+      reason: 'range',
+    });
+    expect(parseStrictInteger('', { min: 1 })).toEqual({
+      ok: false,
+      reason: 'empty',
+    });
+    expect(parseStrictNumber('150,5', { min: 0.1, max: 10000 })).toEqual({
+      ok: true,
+      value: 150.5,
+    });
+    expect(parseStrictNumber('-5', { min: 0 })).toEqual({
+      ok: false,
+      reason: 'range',
+    });
+  });
+
+  test('translates backend validation and HTTP errors into Vietnamese', () => {
+    expect(
+      translateDiaryError(
+        new Error('burned_kcal must be a positive number'),
+        'Lỗi mặc định',
+      ),
+    ).toBe(
+      'Calo tiêu hao ước tính phải là số nguyên dương (tối thiểu 1 kcal, không nhập số thập phân).',
+    );
+
+    expect(
+      translateDiaryError(
+        new Error(
+          'items.0.estimated_kcal must not be less than 0,items.0.weight_g must be a number',
+        ),
+        'Lỗi mặc định',
+      ),
+    ).toBe(
+      'Số calo món ăn phải là số không âm hợp lệ. Khối lượng món ăn (gram) phải là số hợp lệ lớn hơn 0.',
+    );
+
+    expect(
+      translateDiaryError(new Error('Network request failed'), 'Lỗi mặc định'),
+    ).toBe('Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.');
+
+    expect(
+      translateDiaryError({ statusCode: 429 }, 'Lỗi mặc định'),
+    ).toBe(
+      'Bạn thao tác quá nhanh hoặc AI đang quá tải. Vui lòng thử lại sau ít phút.',
+    );
+
+    expect(
+      translateDiaryError(
+        new Error('Mất kết nối tới máy chủ.'),
+        'Lỗi mặc định',
+      ),
+    ).toBe('Mất kết nối tới máy chủ.');
+
+    expect(
+      translateDiaryError(new Error('Unexpected English error'), 'Lỗi mặc định'),
+    ).toBe('Lỗi mặc định');
   });
 });

@@ -23,14 +23,28 @@ import {
   MEAL_ORDER,
   MEAL_SHORT_LABELS,
   STITCH_COLORS,
+  parseStrictInteger,
+  parseStrictNumber,
   todayIso,
+  translateDiaryError,
 } from '../diary-helpers';
 
-function parseOptionalNumber(raw: string): number | null {
-  const trimmed = raw.trim().replace(',', '.');
-  if (!trimmed) return null;
-  const num = Number(trimmed);
-  return Number.isFinite(num) && num >= 0 ? num : null;
+function validateOptionalMacro(
+  raw: string,
+  label: string,
+): { ok: true; value: number | null } | { ok: false; message: string } {
+  if (!raw.trim()) return { ok: true, value: null };
+  const parsed = parseStrictNumber(raw, { min: 0, max: 5000 });
+  if (!parsed.ok) {
+    return {
+      ok: false,
+      message:
+        parsed.reason === 'range'
+          ? `${label} phải từ 0 đến 5.000g.`
+          : `${label} phải là số không âm hợp lệ.`,
+    };
+  }
+  return { ok: true, value: Math.round(parsed.value * 10) / 10 };
 }
 
 export function ManualFoodScreen({
@@ -66,15 +80,61 @@ export function ManualFoodScreen({
       setError('Vui lòng nhập tên món ăn.');
       return;
     }
-    const kcal = parseOptionalNumber(kcalText);
-    if (kcal === null) {
-      setError('Vui lòng nhập số calo hợp lệ.');
+
+    const parsedKcal = parseStrictInteger(kcalText, { min: 0, max: 20000 });
+    if (!parsedKcal.ok) {
+      if (parsedKcal.reason === 'empty') {
+        setError('Vui lòng nhập số calo của món ăn.');
+      } else if (parsedKcal.reason === 'decimal') {
+        setError(
+          'Calo (kcal) vui lòng nhập số nguyên không âm, không nhập số thập phân.',
+        );
+      } else if (parsedKcal.reason === 'range') {
+        setError('Calo (kcal) phải nằm trong khoảng từ 0 đến 20.000 kcal.');
+      } else {
+        setError('Vui lòng nhập số calo hợp lệ (ví dụ: 420).');
+      }
       return;
     }
-    const weightG = parseOptionalNumber(gramText);
-    const proteinG = parseOptionalNumber(proteinText);
-    const carbsG = parseOptionalNumber(carbsText);
-    const fatG = parseOptionalNumber(fatText);
+
+    let weightG: number | null = null;
+    if (gramText.trim()) {
+      const parsedGram = parseStrictNumber(gramText, {
+        min: 0.1,
+        max: 10000,
+        allowZero: false,
+      });
+      if (!parsedGram.ok) {
+        setError(
+          parsedGram.reason === 'range'
+            ? 'Khối lượng (gram) phải lớn hơn 0 và tối đa 10.000g.'
+            : 'Khối lượng (gram) phải là số hợp lệ.',
+        );
+        return;
+      }
+      weightG = Math.round(parsedGram.value * 10) / 10;
+    }
+
+    const proteinCheck = validateOptionalMacro(proteinText, 'Đạm (g)');
+    if (!proteinCheck.ok) {
+      setError(proteinCheck.message);
+      return;
+    }
+    const carbsCheck = validateOptionalMacro(carbsText, 'Tinh bột (g)');
+    if (!carbsCheck.ok) {
+      setError(carbsCheck.message);
+      return;
+    }
+    const fatCheck = validateOptionalMacro(fatText, 'Chất béo (g)');
+    if (!fatCheck.ok) {
+      setError(fatCheck.message);
+      return;
+    }
+
+    if (logDate > today) {
+      setError('Không thể ghi nhận bữa ăn cho ngày tương lai.');
+      return;
+    }
 
     setSaving(true);
     setError(null);
@@ -85,12 +145,12 @@ export function ManualFoodScreen({
         items: [
           {
             food_name_vi: trimmedName,
-            estimated_kcal: Math.round(kcal),
-            weight_g: weightG !== null && weightG > 0 ? weightG : null,
-            amount_unit: weightG !== null && weightG > 0 ? 'g' : undefined,
-            protein_g: proteinG,
-            carbs_g: carbsG,
-            fat_g: fatG,
+            estimated_kcal: parsedKcal.value,
+            weight_g: weightG,
+            amount_unit: weightG !== null ? 'g' : undefined,
+            protein_g: proteinCheck.value,
+            carbs_g: carbsCheck.value,
+            fat_g: fatCheck.value,
             is_allergen: false,
             warnings: [],
           },
@@ -99,9 +159,10 @@ export function ManualFoodScreen({
       onLogged(logDate);
     } catch (reason) {
       setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Không thể lưu món ăn. Vui lòng thử lại.',
+        translateDiaryError(
+          reason,
+          'Không thể lưu món ăn. Vui lòng thử lại.',
+        ),
       );
     } finally {
       setSaving(false);

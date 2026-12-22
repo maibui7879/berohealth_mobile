@@ -24,16 +24,11 @@ import {
   WORKOUT_ACTIVITY_ORDER,
   WORKOUT_LABELS,
   formatActivityLabel,
+  parseStrictInteger,
   todayIso,
+  translateDiaryError,
   type NormalizedExerciseTemplate,
 } from '../diary-helpers';
-
-function parsePositiveNumber(raw: string): number | null {
-  const trimmed = raw.trim().replace(',', '.');
-  if (!trimmed) return null;
-  const num = Number(trimmed);
-  return Number.isFinite(num) && num > 0 ? num : null;
-}
 
 export function LogWorkoutScreen({
   initialDate,
@@ -65,21 +60,49 @@ export function LogWorkoutScreen({
 
   const handleSave = async () => {
     if (saving) return;
-    const duration = parsePositiveNumber(durationText);
-    if (duration === null || duration < 1) {
-      setError('Vui lòng nhập thời lượng tập tối thiểu 1 phút.');
+    const durationCheck = parseStrictInteger(durationText, {
+      min: 1,
+      max: 1440,
+    });
+    if (!durationCheck.ok) {
+      if (durationCheck.reason === 'empty') {
+        setError('Vui lòng nhập thời lượng buổi tập (phút).');
+      } else if (durationCheck.reason === 'decimal') {
+        setError(
+          'Thời lượng tập phải là số nguyên dương (tối thiểu 1 phút), không nhập số thập phân.',
+        );
+      } else if (durationCheck.reason === 'range') {
+        setError('Thời lượng tập phải từ 1 đến 1.440 phút.');
+      } else {
+        setError('Thời lượng tập phải là số nguyên dương hợp lệ (ví dụ: 30).');
+      }
       return;
     }
+
     if (logDate > today) {
       setError('Không thể ghi nhận buổi tập cho ngày tương lai.');
       return;
     }
 
     const kcalTrimmed = kcalText.trim();
-    const parsedKcal = kcalTrimmed ? parsePositiveNumber(kcalTrimmed) : null;
-    if (kcalTrimmed && parsedKcal === null) {
-      setError('Calo ước tính phải là số lớn hơn 0.');
-      return;
+    let burnedKcal: number | undefined;
+    if (kcalTrimmed) {
+      const kcalCheck = parseStrictInteger(kcalTrimmed, { min: 1, max: 10000 });
+      if (!kcalCheck.ok) {
+        if (kcalCheck.reason === 'decimal') {
+          setError(
+            'Calo ước tính phải là số nguyên dương (tối thiểu 1 kcal), không nhập số thập phân.',
+          );
+        } else if (kcalCheck.reason === 'range') {
+          setError('Calo ước tính phải nằm trong khoảng từ 1 đến 10.000 kcal.');
+        } else {
+          setError(
+            'Calo ước tính phải là số nguyên dương hợp lệ (ví dụ: 180).',
+          );
+        }
+        return;
+      }
+      burnedKcal = kcalCheck.value;
     }
 
     setSaving(true);
@@ -87,26 +110,19 @@ export function LogWorkoutScreen({
     try {
       await workoutService.createWorkout({
         activity_type: activityType,
-        duration_minutes: Math.round(duration),
-        ...(parsedKcal !== null ? { burned_kcal: Math.round(parsedKcal) } : {}),
+        duration_minutes: durationCheck.value,
+        ...(burnedKcal !== undefined ? { burned_kcal: burnedKcal } : {}),
         date: logDate,
         ...(template?.id ? { template_id: template.id } : {}),
       });
       onLogged(logDate);
     } catch (reason) {
-      const rawMessage = reason instanceof Error ? reason.message : '';
-      if (
-        !kcalTrimmed &&
-        /burned_kcal|calo|must not be less than 1/i.test(rawMessage)
-      ) {
-        setError(
-          'Vui lòng nhập calo ước tính (tối thiểu 1 kcal) để lưu buổi tập.',
-        );
-      } else {
-        setError(
-          rawMessage || 'Không thể lưu buổi tập. Vui lòng thử lại.',
-        );
-      }
+      setError(
+        translateDiaryError(
+          reason,
+          'Không thể lưu buổi tập. Vui lòng thử lại.',
+        ),
+      );
     } finally {
       setSaving(false);
     }

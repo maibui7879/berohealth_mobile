@@ -544,3 +544,255 @@ export function getWorkoutDisplayTitle(
   if (fromWorkout) return fromWorkout;
   return formatActivityLabel(workout.activity_type);
 }
+
+export type NumericParseError = 'empty' | 'invalid' | 'decimal' | 'range';
+
+export type NumericParseResult =
+  | { ok: true; value: number }
+  | { ok: false; reason: NumericParseError };
+
+export function parseStrictInteger(
+  raw: string,
+  options: { min?: number; max?: number } = {},
+): NumericParseResult {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: false, reason: 'empty' };
+  const normalized = trimmed.replace(',', '.');
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (normalized.includes('.')) {
+    return { ok: false, reason: 'decimal' };
+  }
+  const num = Number(normalized);
+  if (!Number.isSafeInteger(num)) {
+    return { ok: false, reason: 'invalid' };
+  }
+  if (
+    (options.min !== undefined && num < options.min) ||
+    (options.max !== undefined && num > options.max)
+  ) {
+    return { ok: false, reason: 'range' };
+  }
+  return { ok: true, value: num };
+}
+
+export function parseStrictNumber(
+  raw: string,
+  options: { min?: number; max?: number; allowZero?: boolean } = {},
+): NumericParseResult {
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: false, reason: 'empty' };
+  const normalized = trimmed.replace(',', '.');
+  if (!/^-?\d+(\.\d+)?$/.test(normalized)) {
+    return { ok: false, reason: 'invalid' };
+  }
+  const num = Number(normalized);
+  if (!Number.isFinite(num)) {
+    return { ok: false, reason: 'invalid' };
+  }
+  const min = options.min;
+  const max = options.max;
+  if (
+    (options.allowZero === false && num <= 0) ||
+    (min !== undefined && num < min) ||
+    (max !== undefined && num > max)
+  ) {
+    return { ok: false, reason: 'range' };
+  }
+  return { ok: true, value: num };
+}
+
+function translateSingleValidationRule(message: string): string | null {
+  const text = message.trim();
+  const lower = text.toLowerCase();
+
+  if (lower.includes('burned_kcal')) {
+    if (
+      lower.includes('positive') ||
+      lower.includes('less than 1') ||
+      lower.includes('not be empty') ||
+      lower.includes('number') ||
+      lower.includes('integer')
+    ) {
+      return 'Calo tiêu hao ước tính phải là số nguyên dương (tối thiểu 1 kcal, không nhập số thập phân).';
+    }
+    return 'Giá trị calo tiêu hao ước tính không hợp lệ.';
+  }
+
+  if (lower.includes('duration_minutes')) {
+    if (
+      lower.includes('positive') ||
+      lower.includes('less than 1') ||
+      lower.includes('integer') ||
+      lower.includes('number')
+    ) {
+      return 'Thời lượng tập phải là số nguyên dương (tối thiểu 1 phút, không nhập số thập phân).';
+    }
+    return 'Thời lượng tập không hợp lệ.';
+  }
+
+  if (lower.includes('activity_type')) {
+    return 'Loại hoạt động tập luyện không hợp lệ. Vui lòng chọn lại.';
+  }
+
+  if (lower.includes('template_id')) {
+    return 'Bài tập mẫu không hợp lệ hoặc không còn tồn tại.';
+  }
+
+  if (lower.includes('estimated_kcal')) {
+    return 'Số calo món ăn phải là số không âm hợp lệ.';
+  }
+
+  if (lower.includes('weight_g')) {
+    if (lower.includes('greater than') || lower.includes('10000')) {
+      return 'Khối lượng món ăn tối đa 10.000 gram.';
+    }
+    return 'Khối lượng món ăn (gram) phải là số hợp lệ lớn hơn 0.';
+  }
+
+  if (lower.includes('protein_g')) {
+    return 'Lượng đạm (g) phải là số không âm hợp lệ.';
+  }
+
+  if (lower.includes('carbs_g')) {
+    return 'Lượng tinh bột (g) phải là số không âm hợp lệ.';
+  }
+
+  if (lower.includes('fat_g')) {
+    return 'Lượng chất béo (g) phải là số không âm hợp lệ.';
+  }
+
+  if (lower.includes('food_name_vi')) {
+    return 'Tên món ăn không hợp lệ hoặc bị bỏ trống.';
+  }
+
+  if (lower.includes('meal_type')) {
+    return 'Loại bữa ăn không hợp lệ. Vui lòng chọn lại.';
+  }
+
+  if (lower.includes('date')) {
+    if (lower.includes('future')) {
+      return 'Không thể ghi nhận cho ngày tương lai.';
+    }
+    return 'Ngày ghi nhận không đúng định dạng hợp lệ.';
+  }
+
+  if (lower.includes('items')) {
+    return 'Bữa ăn phải có ít nhất một món hợp lệ.';
+  }
+
+  return null;
+}
+
+const VIETNAMESE_CHAR_REGEX =
+  /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]/i;
+
+export function translateDiaryError(reason: unknown, fallback: string): string {
+  const statusCode =
+    reason &&
+    typeof reason === 'object' &&
+    'statusCode' in reason &&
+    typeof (reason as { statusCode?: unknown }).statusCode === 'number'
+      ? (reason as { statusCode: number }).statusCode
+      : undefined;
+
+  const rawMessage =
+    reason instanceof Error
+      ? reason.message.trim()
+      : typeof reason === 'string'
+      ? reason.trim()
+      : reason &&
+        typeof reason === 'object' &&
+        'message' in reason &&
+        typeof (reason as { message?: unknown }).message === 'string'
+      ? (reason as { message: string }).message.trim()
+      : '';
+
+  if (rawMessage) {
+    // Handle comma-separated NestJS validation errors (e.g. "burned_kcal must be...,items.0.weight_g must...")
+    const parts = rawMessage.split(/,\s*(?=[a-z0-9_.]+\s)/i);
+    const translatedParts: string[] = [];
+    for (const part of parts) {
+      const translated = translateSingleValidationRule(part);
+      if (translated && !translatedParts.includes(translated)) {
+        translatedParts.push(translated);
+      }
+    }
+    if (translatedParts.length > 0) {
+      return translatedParts.join(' ');
+    }
+
+    const lower = rawMessage.toLowerCase();
+    if (
+      lower.includes('network request failed') ||
+      lower.includes('failed to fetch') ||
+      lower.includes('network error')
+    ) {
+      return 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+    }
+    if (lower.includes('timeout') || lower.includes('timed out')) {
+      return 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.';
+    }
+    if (lower.includes('unauthorized')) {
+      return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+    }
+    if (lower.includes('forbidden')) {
+      return 'Bạn không có quyền thực hiện thao tác này.';
+    }
+    if (lower.includes('not found')) {
+      return 'Không tìm thấy dữ liệu yêu cầu.';
+    }
+    if (lower.includes('conflict') || lower.includes('already exists')) {
+      return 'Dữ liệu này đã tồn tại hoặc đã được ghi nhận trước đó.';
+    }
+    if (lower.includes('too many requests') || lower.includes('rate limit')) {
+      return 'Bạn thao tác quá nhanh hoặc AI đang quá tải. Vui lòng thử lại sau ít phút.';
+    }
+    if (lower.includes('internal server error')) {
+      return 'Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại sau.';
+    }
+    if (lower.includes('bad request') || lower.includes('validation failed')) {
+      return 'Dữ liệu nhập chưa hợp lệ. Vui lòng kiểm tra lại.';
+    }
+
+    // Preserve natural Vietnamese server messages without leaking raw English/field errors
+    if (
+      VIETNAMESE_CHAR_REGEX.test(rawMessage) &&
+      !/[a-z]+_[a-z]+/i.test(rawMessage) &&
+      !/^yêu cầu thất bại \(\d+\)$/i.test(rawMessage)
+    ) {
+      return rawMessage;
+    }
+  }
+
+  if (statusCode === 0) {
+    return 'Không thể kết nối tới máy chủ. Vui lòng kiểm tra mạng và thử lại.';
+  }
+  if (statusCode === 408) {
+    return 'Máy chủ phản hồi quá lâu. Vui lòng thử lại.';
+  }
+  if (statusCode === 401) {
+    return 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.';
+  }
+  if (statusCode === 403) {
+    return 'Bạn không có quyền thực hiện thao tác này.';
+  }
+  if (statusCode === 404) {
+    return 'Không tìm thấy dữ liệu yêu cầu.';
+  }
+  if (statusCode === 409) {
+    return 'Dữ liệu này đã tồn tại hoặc đã được ghi nhận trước đó.';
+  }
+  if (statusCode === 429) {
+    return 'Bạn thao tác quá nhanh hoặc AI đang quá tải. Vui lòng thử lại sau ít phút.';
+  }
+  if (statusCode !== undefined && statusCode >= 500) {
+    return 'Hệ thống đang gặp sự cố tạm thời. Vui lòng thử lại sau.';
+  }
+  if (statusCode === 400) {
+    return 'Dữ liệu nhập chưa hợp lệ. Vui lòng kiểm tra lại.';
+  }
+
+  return fallback;
+}

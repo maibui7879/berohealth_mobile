@@ -17,6 +17,7 @@ import {
   formatDateShortVN,
   formatNumberVN,
   getWorkoutDisplayTitle,
+  translateDiaryError,
 } from '../diary-helpers';
 
 export function WorkoutDiarySection({
@@ -63,9 +64,10 @@ export function WorkoutDiarySection({
     } catch (reason) {
       setSelectedToDelete(null);
       setDeleteError(
-        reason instanceof Error
-          ? reason.message
-          : 'Không thể xóa buổi tập. Vui lòng thử lại.',
+        translateDiaryError(
+          reason,
+          'Không thể xóa buổi tập. Vui lòng thử lại.',
+        ),
       );
     } finally {
       setDeleting(false);

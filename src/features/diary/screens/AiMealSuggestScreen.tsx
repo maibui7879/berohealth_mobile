@@ -29,6 +29,7 @@ import {
   normalizeAiSuggestedItem,
   shiftIsoDate,
   todayIso,
+  translateDiaryError,
   type NormalizedFoodOption,
 } from '../diary-helpers';
 
@@ -113,9 +114,10 @@ export function AiMealSuggestScreen({
       .catch(reason => {
         if (!active) return;
         setError(
-          reason instanceof Error
-            ? reason.message
-            : 'Không thể tạo gợi ý từ AI. Vui lòng thử lại.',
+          translateDiaryError(
+            reason,
+            'Không thể tạo gợi ý từ AI. Vui lòng thử lại.',
+          ),
         );
         setResult(null);
       })

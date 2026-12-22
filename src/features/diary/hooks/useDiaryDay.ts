@@ -14,7 +14,12 @@ import {
   workoutService,
   type Workout,
 } from '../../../core/services/workout.service';
-import { MEAL_ORDER, getMealId, todayIso } from '../diary-helpers';
+import {
+  MEAL_ORDER,
+  getMealId,
+  todayIso,
+  translateDiaryError,
+} from '../diary-helpers';
 
 export interface DiaryMacroTotals {
   protein: number;
@@ -135,10 +140,10 @@ export function useDiaryDay(initialDate?: string) {
         setSnapshot({
           date,
           loading: false,
-          error:
-            reason instanceof Error
-              ? reason.message
-              : 'Không tải được dữ liệu nhật ký. Vui lòng thử lại.',
+          error: translateDiaryError(
+            reason,
+            'Không tải được dữ liệu nhật ký. Vui lòng thử lại.',
+          ),
           dashboard: null,
           historyMeals: [],
           workouts: [],

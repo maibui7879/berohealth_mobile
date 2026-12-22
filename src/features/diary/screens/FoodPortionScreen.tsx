@@ -22,7 +22,9 @@ import {
   MEAL_SHORT_LABELS,
   STITCH_COLORS,
   formatMacroValue,
+  parseStrictNumber,
   todayIso,
+  translateDiaryError,
   type NormalizedFoodOption,
 } from '../diary-helpers';
 
@@ -106,9 +108,10 @@ export function FoodPortionScreen({
       }
     } catch (reason) {
       setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Không thể cập nhật món yêu thích.',
+        translateDiaryError(
+          reason,
+          'Không thể cập nhật món yêu thích. Vui lòng thử lại.',
+        ),
       );
     } finally {
       setFavoriteBusy(false);
@@ -117,8 +120,19 @@ export function FoodPortionScreen({
 
   const handleSubmit = async () => {
     if (saving) return;
-    if (grams <= 0) {
-      setError('Vui lòng nhập khối lượng lớn hơn 0 gram.');
+    const parsedGrams = parseStrictNumber(gramsText, {
+      min: 0.1,
+      max: 10000,
+      allowZero: false,
+    });
+    if (!parsedGrams.ok) {
+      if (parsedGrams.reason === 'empty') {
+        setError('Vui lòng nhập khối lượng đã ăn (gram).');
+      } else if (parsedGrams.reason === 'range') {
+        setError('Khối lượng phải lớn hơn 0 và tối đa 10.000 gram.');
+      } else {
+        setError('Khối lượng phải là số hợp lệ (ví dụ: 150).');
+      }
       return;
     }
     if (logDate > today) {
@@ -136,7 +150,7 @@ export function FoodPortionScreen({
           {
             food_name_vi: food.nameVi,
             food_name_en: food.nameEn ?? undefined,
-            weight_g: Math.round(grams * 10) / 10,
+            weight_g: Math.round(parsedGrams.value * 10) / 10,
             amount_unit: 'g',
             estimated_kcal: calcKcal,
             protein_g: calcProtein,
@@ -150,9 +164,10 @@ export function FoodPortionScreen({
       onLogged(logDate);
     } catch (reason) {
       setError(
-        reason instanceof Error
-          ? reason.message
-          : 'Không thể lưu bữa ăn. Vui lòng thử lại.',
+        translateDiaryError(
+          reason,
+          'Không thể lưu bữa ăn. Vui lòng thử lại.',
+        ),
       );
     } finally {
       setSaving(false);
