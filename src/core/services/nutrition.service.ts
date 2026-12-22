@@ -67,8 +67,13 @@ export interface MealItem {
 
 export interface DiaryMeal {
   id?: string;
+  meal_id?: string;
+  date?: string;
   meal_type?: MealType;
   meal_kcal?: number;
+  total_protein_g?: number | null;
+  total_carbs_g?: number | null;
+  total_fat_g?: number | null;
   summary?: string;
   items?: MealItem[];
   is_safe?: boolean;
@@ -78,10 +83,15 @@ export interface DiaryMeal {
 export type MealDiary = Partial<Record<MealType, DiaryMeal[]>>;
 
 export interface DailyDashboard {
+  id?: string;
+  date?: string;
   total_kcal?: number;
-  protein_g?: number;
-  carbs_g?: number;
-  fat_g?: number;
+  protein_g?: number | null;
+  carbs_g?: number | null;
+  fat_g?: number | null;
+  total_protein_g?: number | null;
+  total_carbs_g?: number | null;
+  total_fat_g?: number | null;
   diary?: MealDiary;
   warnings?: string[];
 }
@@ -362,17 +372,63 @@ export interface FoodCatalogItem {
   food_name_vi: string;
   food_name_en: string | null;
   display_name_vi?: string | null;
+  display_name_en?: string | null;
   kcal_100g: number;
   protein_100g: number;
   carbs_100g: number;
   fat_100g: number;
+  kcal_per_100g?: number;
+  protein_per_100g?: number | null;
+  carbs_per_100g?: number | null;
+  fat_per_100g?: number | null;
   source?: string | null;
   image_url?: string | null;
   image_credit?: string | null;
 }
 
+export interface FavoriteFoodItem {
+  id: string;
+  user_id?: string;
+  food_id?: string | null;
+  food_name_vi?: string;
+  food_name_en?: string | null;
+  display_name_vi?: string | null;
+  display_name_en?: string | null;
+  kcal_100g?: number | null;
+  protein_100g?: number | null;
+  carbs_100g?: number | null;
+  fat_100g?: number | null;
+  kcal_per_100g?: number | null;
+  protein_per_100g?: number | null;
+  carbs_per_100g?: number | null;
+  fat_per_100g?: number | null;
+  note?: string | null;
+  source?: string | null;
+  image_url?: string | null;
+  food?: FoodCatalogItem | null;
+  created_at?: string;
+}
+
+export interface CreateFavoriteInput {
+  food_id?: string;
+  food_name_vi?: string;
+  food_name_en?: string;
+  kcal_100g?: number;
+  protein_100g?: number;
+  carbs_100g?: number;
+  fat_100g?: number;
+  note?: string;
+}
+
 export interface FoodSearchQuery {
   q: string;
+  limit?: number;
+  signal?: AbortSignal;
+}
+
+export interface SemanticFoodSearchQuery {
+  q: string;
+  max_kcal?: number;
   limit?: number;
   signal?: AbortSignal;
 }
@@ -399,7 +455,8 @@ export interface FoodSubmission extends FoodSubmissionInput {
 
 export const nutritionService = {
   searchFoods: (query: FoodSearchQuery) => {
-    const params = new URLSearchParams({ q: query.q });
+    const params = new URLSearchParams();
+    if (query.q !== undefined) params.set('q', query.q);
     if (query.limit !== undefined) params.set('limit', String(query.limit));
     return api.get<FoodCatalogItem[]>(
       `/foods/search?${params.toString()}`,
@@ -407,8 +464,25 @@ export const nutritionService = {
       query.signal,
     );
   },
+  semanticSearchFoods: (query: SemanticFoodSearchQuery) => {
+    const params = new URLSearchParams({ q: query.q });
+    if (query.max_kcal !== undefined)
+      params.set('max_kcal', String(query.max_kcal));
+    if (query.limit !== undefined) params.set('limit', String(query.limit));
+    return api.get<FoodCatalogItem[]>(
+      `/foods/semantic-search?${params.toString()}`,
+      true,
+      query.signal,
+    );
+  },
   getFood: (id: string) =>
     api.get<FoodCatalogItem>(`/foods/${encodeURIComponent(id)}`),
+  listFavorites: (signal?: AbortSignal) =>
+    api.get<FavoriteFoodItem[]>('/favorites', true, signal),
+  createFavorite: (dto: CreateFavoriteInput) =>
+    api.post<FavoriteFoodItem>('/favorites', dto),
+  deleteFavorite: (id: string) =>
+    api.delete<{ message: string }>(`/favorites/${encodeURIComponent(id)}`),
   submitFoodForReview: (dto: FoodSubmissionInput) =>
     api.post<{ message: string; submission: FoodSubmission }>(
       '/foods/submissions',
@@ -420,11 +494,13 @@ export const nutritionService = {
     api.post<MealResponse>('/nutrition/meals', dto),
   updateMeal: (id: string, dto: UpdateMealInput) =>
     api.patch<MealResponse>(`/nutrition/meals/${encodeURIComponent(id)}`, dto),
-  getDailyDashboard: (date?: string) =>
+  getDailyDashboard: (date?: string, signal?: AbortSignal) =>
     api.get<DailyDashboard>(
       `/nutrition/daily${date ? `?date=${encodeURIComponent(date)}` : ''}`,
+      true,
+      signal,
     ),
-  searchHistory: (query: HistoryQuery) => {
+  searchHistory: (query: HistoryQuery, signal?: AbortSignal) => {
     const params = new URLSearchParams();
     if (query.startDate) params.set('startDate', query.startDate);
     if (query.endDate) params.set('endDate', query.endDate);
@@ -433,6 +509,8 @@ export const nutritionService = {
     const queryString = params.toString();
     return api.get<DiaryMeal[]>(
       `/nutrition/history${queryString ? `?${queryString}` : ''}`,
+      true,
+      signal,
     );
   },
   suggest: (query: SuggestFoodQuery = {}) => {
@@ -459,7 +537,8 @@ export const nutritionService = {
     api.delete<{ message: string }>(`/nutrition/meals/${id}`),
   getWeeklyStats: () =>
     api.get<WeeklyNutritionStat[]>('/nutrition/stats/weekly'),
-  getMacroTargets: () => api.get<MacroTargets>('/nutrition/targets'),
+  getMacroTargets: (signal?: AbortSignal) =>
+    api.get<MacroTargets>('/nutrition/targets', true, signal),
   createPlan: (dto: NutritionPlanInput) =>
     api.post<{ message: string; plan: NutritionPlan }>('/nutrition/plans', dto),
   listPlans: (query?: NutritionPlanQuery, signal?: AbortSignal) => {

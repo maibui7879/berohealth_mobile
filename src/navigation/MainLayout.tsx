@@ -45,6 +45,13 @@ export function MainLayout({
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showScan, setShowScan] = useState(false);
   const [scheduleSubscreen, setScheduleSubscreen] = useState(false);
+  const [diarySubscreen, setDiarySubscreen] = useState(false);
+  const [scheduleInitialDate, setScheduleInitialDate] = useState<
+    string | undefined
+  >(undefined);
+  const [diaryInitialTab, setDiaryInitialTab] = useState<'meals' | 'workouts'>(
+    'meals',
+  );
   const [showSettings, setShowSettings] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showChat, setShowChat] = useState(false);
@@ -102,9 +109,19 @@ export function MainLayout({
       onOpenSettings={() => setShowSettings(true)}
     />
   ) : activeTab === 'diary' ? (
-    <DiaryScreen />
+    <DiaryScreen
+      initialTab={diaryInitialTab}
+      onOpenChat={actions.onChat}
+      onSubscreenChange={setDiarySubscreen}
+      onOpenPlan={targetDate => {
+        setDiarySubscreen(false);
+        setScheduleInitialDate(targetDate);
+        setActiveTab('plans');
+      }}
+    />
   ) : activeTab === 'plans' ? (
     <ScheduleScreen
+      initialDate={scheduleInitialDate}
       onOpenChat={actions.onChat}
       onSubscreenChange={setScheduleSubscreen}
       onEditProfile={() => {
@@ -114,10 +131,16 @@ export function MainLayout({
     />
   ) : activeTab === 'home' ? (
     <HomeScreen
-      onOpenDiary={() => setActiveTab('diary')}
+      onOpenDiary={() => {
+        setDiaryInitialTab('meals');
+        setActiveTab('diary');
+      }}
       onOpenSchedule={() => setActiveTab('plans')}
       onOpenScan={() => setShowScan(true)}
-      onOpenWorkout={() => setActiveTab('diary')}
+      onOpenWorkout={() => {
+        setDiaryInitialTab('workouts');
+        setActiveTab('diary');
+      }}
     />
   ) : (
     <View className="flex-1 justify-center px-6">
@@ -134,6 +157,9 @@ export function MainLayout({
     setShowConversations(false);
     setShowScan(false);
     setScheduleSubscreen(false);
+    setDiarySubscreen(false);
+    if (tab !== 'plans') setScheduleInitialDate(undefined);
+    if (tab === 'diary') setDiaryInitialTab('meals');
     setActiveTab(tab);
   };
   return (
@@ -166,7 +192,7 @@ export function MainLayout({
           <HomeLayout title={homeTitle} actions={actions}>
             {content}
           </HomeLayout>
-        ) : activeTab === 'plans' && !showScan ? (
+        ) : (activeTab === 'plans' || activeTab === 'diary') && !showScan ? (
           content
         ) : (
           <StandardLayout
@@ -182,7 +208,8 @@ export function MainLayout({
       !showChangePassword &&
       !showChat &&
       !showNotifications &&
-      !(activeTab === 'plans' && scheduleSubscreen) ? (
+      !(activeTab === 'plans' && scheduleSubscreen) &&
+      !(activeTab === 'diary' && diarySubscreen) ? (
         <BottomNavigation
           activeTab={showScan ? null : activeTab}
           onChange={handleTabChange}
