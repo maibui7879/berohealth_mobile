@@ -8,11 +8,14 @@ import {
   Text,
   View,
 } from 'react-native';
-import { BarChart3, CalendarDays, ChevronRight } from 'lucide-react-native';
-import Sparkles from 'lucide-react-native/icons/sparkles';
-import SlidersHorizontal from 'lucide-react-native/icons/sliders-horizontal';
-import Layers from 'lucide-react-native/icons/layers';
-import CalendarPlus from 'lucide-react-native/icons/calendar-plus';
+import {
+  BarChart3,
+  CalendarDays,
+  CircleCheck,
+  ChevronRight,
+  BookOpen,
+  Info,
+} from 'lucide-react-native';
 import {
   Alert,
   AppModal,
@@ -196,7 +199,7 @@ export function ScheduleScreen({
             onPress={onOpenChat}
             className="min-h-ui-minTouchTarget px-ui-sm flex-row items-center gap-ui-xs rounded-ui-round bg-brand-primaryTint"
           >
-            <Sparkles size={14} color={colors.primary} />
+            <CircleCheck size={14} color={colors.primary} />
             <Text className="text-ui-labelSm text-brand-primary">AI Chat</Text>
           </Pressable>
         ) : null}
@@ -251,7 +254,7 @@ export function ScheduleScreen({
                 <Button
                   size="small"
                   variant="outline"
-                  startIcon={<Layers size={13} color={colors.primary} />}
+                    startIcon={<BookOpen size={13} color={colors.primary} />}
                   className="flex-1"
                   onPress={() => {
                     loadHistory();
@@ -261,9 +264,7 @@ export function ScheduleScreen({
                 </Button>
                 <Button
                   size="small"
-                  startIcon={
-                    <SlidersHorizontal size={13} color={colors.onPrimary} />
-                  }
+                    startIcon={<Info size={13} color={colors.onPrimary} />}
                   className="flex-1"
                   disabled={
                     loading ||
@@ -337,7 +338,7 @@ export function ScheduleScreen({
           <View className="flex-1 justify-center py-ui-lg">
             <Card padding="large" className="gap-ui-md items-center">
               <View className="w-[64px] h-[64px] rounded-ui-round bg-brand-primaryTint items-center justify-center">
-                <CalendarPlus size={30} color={colors.primary} />
+                        <CalendarDays size={30} color={colors.primary} />
               </View>
               <Text className="text-ui-titleMd text-brand-text text-center">
                 {outsidePlan

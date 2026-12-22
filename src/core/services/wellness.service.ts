@@ -45,6 +45,8 @@ export interface WaterLog {
   volume_ml: number;
   beverage_type?: 'WATER' | 'SOUP' | 'MILK' | 'TEA' | 'COFFEE' | 'ALCOHOL';
   logged_at?: string;
+  created_at?: string;
+  effective_ml?: number;
 }
 
 export const wellnessService = {

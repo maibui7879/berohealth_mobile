@@ -86,9 +86,6 @@ export function MainLayout({
           ? 'Kế hoạch'
           : 'Cá nhân',
       );
-  const homeTitle = userName?.trim()
-    ? `Chào ${userName.trim().split(/\s+/).pop()}`
-    : 'Chào bạn';
   const content = showChat ? (
     <ChatScreen
       onBack={() => setShowChat(false)}
@@ -131,6 +128,7 @@ export function MainLayout({
     />
   ) : activeTab === 'home' ? (
     <HomeScreen
+      userName={userName}
       onOpenDiary={() => {
         setDiaryInitialTab('meals');
         setActiveTab('diary');
@@ -141,6 +139,7 @@ export function MainLayout({
         setDiaryInitialTab('workouts');
         setActiveTab('diary');
       }}
+      onOpenChat={actions.onChat}
     />
   ) : (
     <View className="flex-1 justify-center px-6">
@@ -189,7 +188,7 @@ export function MainLayout({
             {content}
           </StandardLayout>
         ) : activeTab === 'home' && !showScan ? (
-          <HomeLayout title={homeTitle} actions={actions}>
+          <HomeLayout title={t('Hôm nay')} actions={actions}>
             {content}
           </HomeLayout>
         ) : (activeTab === 'plans' || activeTab === 'diary') && !showScan ? (

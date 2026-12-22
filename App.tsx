@@ -140,9 +140,9 @@ function AppContent() {
     }
   }, [setLocale, user?.id, user?.setting?.locale]);
 
-  const routeAuthenticatedUser = useCallback(async (authenticatedUser: CurrentUser) => {
+  const routeAuthenticatedUser = useCallback(async (authenticatedUser: CurrentUser, showChecking = true) => {
     setOnboardingUser(authenticatedUser);
-    setScreen('checking');
+    if (showChecking) setScreen('checking');
     setSetupError(null);
     try {
       const context = await sessionService.loadOnboardingContext();
@@ -250,7 +250,9 @@ function AppContent() {
     setSharedLogoActive(false);
     const user = await restoreSession(true);
     if (user) {
-      await routeAuthenticatedUser(user);
+      setOnboardingUser(user);
+      setScreen('main');
+      void routeAuthenticatedUser(user, false);
     } else {
       setSetupError(t('Không thể tải hồ sơ người dùng sau khi đăng nhập.'));
       setScreen('setup-error');
