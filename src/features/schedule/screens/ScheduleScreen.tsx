@@ -44,16 +44,18 @@ import {
 } from '../plan-display';
 
 export function ScheduleScreen({
+  initialDate,
   onOpenChat,
   onSubscreenChange,
   onEditProfile,
 }: {
+  initialDate?: string;
   onOpenChat?: () => void;
   onSubscreenChange?: (open: boolean) => void;
   onEditProfile?: () => void;
 }) {
   const [viewedPlan, setViewedPlan] = useState<NutritionPlan | null>(null);
-  const schedule = useSchedule(viewedPlan);
+  const schedule = useSchedule(viewedPlan, initialDate);
   const {
     today,
     selectedDate,

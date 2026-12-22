@@ -42,8 +42,13 @@ interface DayResult {
   workoutStates: PlanWorkoutStateResponse[];
 }
 
-export function useSchedule(viewedPlan: NutritionPlan | null = null) {
-  const [selectedDate, setSelectedDate] = useState(() => localDate());
+export function useSchedule(
+  viewedPlan: NutritionPlan | null = null,
+  initialDate?: string,
+) {
+  const [selectedDate, setSelectedDate] = useState(
+    () => initialDate ?? localDate(),
+  );
   const [activePlan, setPlan] = useState<NutritionPlan | null>(null);
   const plan = viewedPlan ?? activePlan;
   const [loadingPlan, setLoadingPlan] = useState(true);
