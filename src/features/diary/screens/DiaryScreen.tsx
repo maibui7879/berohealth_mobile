@@ -13,7 +13,6 @@ import AlertTriangle from 'lucide-react-native/icons/triangle-alert';
 import ArrowUpRight from 'lucide-react-native/icons/arrow-up-right';
 import Calendar from 'lucide-react-native/icons/calendar';
 import CalendarCheck from 'lucide-react-native/icons/calendar-check';
-import Dumbbell from 'lucide-react-native/icons/dumbbell';
 import Plus from 'lucide-react-native/icons/plus';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import UtensilsCrossed from 'lucide-react-native/icons/utensils-crossed';
@@ -22,12 +21,12 @@ import type {
   DiaryMeal,
   MealType,
 } from '../../../core/services/nutrition.service';
+import { WorkoutDiarySection } from '../components';
 import { useDiaryDay } from '../hooks/useDiaryDay';
 import {
   MEAL_ORDER,
   MEAL_SHORT_LABELS,
   STITCH_COLORS,
-  WORKOUT_LABELS,
   defaultMealTypeForNow,
   findPlanLinkForMeal,
   formatDiaryHeaderDate,
@@ -37,6 +36,7 @@ import {
   getMealTitle,
   getMealWeightDisplay,
   shiftIsoDate,
+  type NormalizedExerciseTemplate,
   type NormalizedFoodOption,
   type PlanCheckInLink,
 } from '../diary-helpers';
@@ -45,6 +45,9 @@ import { FoodPortionScreen } from './FoodPortionScreen';
 import { ManualFoodScreen } from './ManualFoodScreen';
 import { MealDetailScreen } from './MealDetailScreen';
 import { AiMealSuggestScreen } from './AiMealSuggestScreen';
+import { WorkoutLibraryScreen } from './WorkoutLibraryScreen';
+import { WorkoutTemplateDetailScreen } from './WorkoutTemplateDetailScreen';
+import { LogWorkoutScreen } from './LogWorkoutScreen';
 
 type DiaryTab = 'meals' | 'workouts';
 
@@ -65,13 +68,27 @@ type SubscreenRoute =
       planLink: PlanCheckInLink | null;
       date: string;
     }
-  | { kind: 'ai'; mealType: MealType; date: string };
+  | { kind: 'ai'; mealType: MealType; date: string }
+  | { kind: 'workoutLibrary'; date: string }
+  | {
+      kind: 'workoutTemplateDetail';
+      template: NormalizedExerciseTemplate;
+      date: string;
+    }
+  | {
+      kind: 'logWorkout';
+      date: string;
+      template?: NormalizedExerciseTemplate | null;
+      from: 'main' | 'templateDetail';
+    };
 
 export function DiaryScreen({
+  initialTab = 'meals',
   onOpenChat,
   onOpenPlan,
   onSubscreenChange,
 }: {
+  initialTab?: DiaryTab;
   onOpenChat?: () => void;
   onOpenPlan?: (targetDate?: string) => void;
   onSubscreenChange?: (open: boolean) => void;
@@ -87,14 +104,16 @@ export function DiaryScreen({
     macros,
     workouts,
     totalBurnedKcal,
+    totalWorkoutMinutes,
     adherence,
+    workoutStates,
     loading,
     error,
     reload,
     retry,
   } = useDiaryDay();
 
-  const [activeSegment, setActiveSegment] = useState<DiaryTab>('meals');
+  const [activeSegment, setActiveSegment] = useState<DiaryTab>(initialTab);
   const [route, setRoute] = useState<SubscreenRoute>({ kind: 'main' });
 
   const navigate = useCallback(
@@ -118,6 +137,22 @@ export function DiaryScreen({
       navigate({ kind: 'search', mealType: route.mealType, date: route.date });
       return;
     }
+    if (route.kind === 'workoutTemplateDetail') {
+      navigate({ kind: 'workoutLibrary', date: route.date });
+      return;
+    }
+    if (
+      route.kind === 'logWorkout' &&
+      route.from === 'templateDetail' &&
+      route.template
+    ) {
+      navigate({
+        kind: 'workoutTemplateDetail',
+        template: route.template,
+        date: route.date,
+      });
+      return;
+    }
     navigate({ kind: 'main' });
   }, [navigate, route]);
 
@@ -138,7 +173,8 @@ export function DiaryScreen({
   );
 
   const handleLogged = useCallback(
-    (loggedDate: string) => {
+    (loggedDate: string, targetSegment?: DiaryTab) => {
+      if (targetSegment) setActiveSegment(targetSegment);
       if (loggedDate !== date) {
         setDate(loggedDate);
       } else {
@@ -149,6 +185,7 @@ export function DiaryScreen({
     [date, navigate, reload, setDate],
   );
 
+  // N02 - Tìm món
   if (route.kind === 'search') {
     return (
       <FoodSearchScreen
@@ -182,6 +219,7 @@ export function DiaryScreen({
     );
   }
 
+  // N03 - Khẩu phần món
   if (route.kind === 'portion') {
     return (
       <FoodPortionScreen
@@ -189,22 +227,24 @@ export function DiaryScreen({
         initialDate={route.date}
         initialMealType={route.mealType}
         onBack={handleBack}
-        onLogged={handleLogged}
+        onLogged={loggedDate => handleLogged(loggedDate, 'meals')}
       />
     );
   }
 
+  // N04 - Nhập thủ công
   if (route.kind === 'manual') {
     return (
       <ManualFoodScreen
         initialDate={route.date}
         initialMealType={route.mealType}
         onBack={handleBack}
-        onLogged={handleLogged}
+        onLogged={loggedDate => handleLogged(loggedDate, 'meals')}
       />
     );
   }
 
+  // N05 - Chi tiết bản ghi
   if (route.kind === 'detail') {
     return (
       <MealDetailScreen
@@ -229,6 +269,7 @@ export function DiaryScreen({
     );
   }
 
+  // N06 - AI gợi ý bữa ăn
   if (route.kind === 'ai') {
     return (
       <AiMealSuggestScreen
@@ -248,6 +289,57 @@ export function DiaryScreen({
     );
   }
 
+  // T02 - Thư viện bài tập
+  if (route.kind === 'workoutLibrary') {
+    return (
+      <WorkoutLibraryScreen
+        onBack={() => navigate({ kind: 'main' })}
+        onSelectTemplate={template =>
+          navigate({
+            kind: 'workoutTemplateDetail',
+            template,
+            date: route.date,
+          })
+        }
+      />
+    );
+  }
+
+  // T03 - Chi tiết bài mẫu
+  if (route.kind === 'workoutTemplateDetail') {
+    return (
+      <WorkoutTemplateDetailScreen
+        template={route.template}
+        onBack={handleBack}
+        onLogWorkout={resolvedTemplate =>
+          navigate({
+            kind: 'logWorkout',
+            date: route.date,
+            template: resolvedTemplate,
+            from: 'templateDetail',
+          })
+        }
+      />
+    );
+  }
+
+  // T04 - Ghi buổi tập tự do
+  if (route.kind === 'logWorkout') {
+    return (
+      <LogWorkoutScreen
+        initialDate={route.date}
+        template={route.template}
+        backLabel={
+          route.from === 'templateDetail'
+            ? 'Quay lại Chi tiết bài mẫu'
+            : 'Quay lại Nhật ký tập'
+        }
+        onBack={handleBack}
+        onLogged={loggedDate => handleLogged(loggedDate, 'workouts')}
+      />
+    );
+  }
+
   const remainingKcal =
     dailyKcalTarget !== null ? dailyKcalTarget - totalKcal : null;
   const isOverTarget = remainingKcal !== null && remainingKcal < 0;
@@ -258,13 +350,14 @@ export function DiaryScreen({
           Math.max(0, Math.round((totalKcal / dailyKcalTarget) * 100)),
         )
       : 0;
+  const hasAnyDayData = allMeals.length > 0 || workouts.length > 0;
 
   return (
     <Screen
       edges={['top']}
       style={{ backgroundColor: STITCH_COLORS.background }}
     >
-      {/* Header chuẩn màn gốc */}
+      {/* Header chuẩn màn gốc (N01 & T01) */}
       <View className="flex-row items-center justify-between gap-ui-sm border-b border-[#E3E7E3] bg-[#F8FAF8] px-ui-md pb-ui-sm pt-ui-md">
         <Text
           accessibilityRole="header"
@@ -291,7 +384,7 @@ export function DiaryScreen({
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
-            refreshing={loading && allMeals.length > 0}
+            refreshing={loading && hasAnyDayData}
             onRefresh={reload}
             tintColor={STITCH_COLORS.primary}
           />
@@ -332,7 +425,7 @@ export function DiaryScreen({
           </Pressable>
         </View>
 
-        {/* Hai mục Bữa ăn / Tập luyện */}
+        {/* Hai mục Bữa ăn (N01) / Tập luyện (T01) */}
         <View className="flex-row gap-ui-xs rounded-ui-md border border-[#E3E7E3] bg-white p-ui-xs">
           <Pressable
             accessibilityRole="tab"
@@ -368,312 +461,327 @@ export function DiaryScreen({
           </Pressable>
         </View>
 
-        {/* Thẻ tổng đã ăn, macro & mục tiêu hồ sơ */}
-        <View className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md">
-          <View className="flex-row items-center justify-between gap-ui-sm">
-            <View className="flex-1">
-              <Text className="text-ui-titleMd text-[#24312B]">
-                Tổng đã ăn thực tế
-              </Text>
-              <Text className="text-ui-bodySm text-[#667085]">
-                {dailyKcalTarget !== null
-                  ? `Theo mục tiêu hồ sơ: ${formatNumberVN(dailyKcalTarget)} kcal`
-                  : 'Chưa thiết lập mục tiêu calo trong hồ sơ'}
-              </Text>
-            </View>
-            {remainingKcal !== null ? (
-              <View
-                className={`shrink-0 rounded-ui-round px-ui-sm py-ui-xs ${
-                  isOverTarget ? 'bg-[#FDECEC]' : 'bg-[#EEF6F0]'
-                }`}
-              >
-                <Text
-                  className={`text-ui-labelSm ${
-                    isOverTarget ? 'text-[#B42318]' : 'text-[#226B4D]'
-                  }`}
-                >
-                  {isOverTarget
-                    ? `Vượt ${formatNumberVN(Math.abs(remainingKcal))} kcal`
-                    : `Còn ${formatNumberVN(remainingKcal)} kcal`}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          <View className="gap-ui-xs">
-            <View className="flex-row items-baseline">
-              <Text className="text-ui-displayLgMobile text-[#24312B]">
-                {formatNumberVN(totalKcal)}
-              </Text>
-              <Text className="text-ui-bodyMd text-[#667085]">
-                {dailyKcalTarget !== null
-                  ? ` / ${formatNumberVN(dailyKcalTarget)} kcal`
-                  : ' kcal'}
-              </Text>
-            </View>
-            <View className="h-[10px] w-full overflow-hidden rounded-ui-round bg-[#DCE5F5]">
-              <View
-                style={{
-                  width: `${progressPct}%`,
-                  backgroundColor: isOverTarget
-                    ? STITCH_COLORS.danger
-                    : STITCH_COLORS.primary,
-                }}
-                className="h-full rounded-ui-round"
-              />
-            </View>
-          </View>
-
-          <View className="flex-row gap-ui-sm border-t border-[#E3E7E3] pt-ui-sm">
-            <View className="flex-1">
-              <Text className="text-ui-labelSm text-[#667085]">Đạm</Text>
-              <Text className="text-ui-titleMd text-[#24312B]">
-                {macros.hasAnyMacro ? formatMacroValue(macros.protein) : '—'}
-              </Text>
-            </View>
-            <View className="flex-1">
-              <Text className="text-ui-labelSm text-[#667085]">Tinh bột</Text>
-              <Text className="text-ui-titleMd text-[#24312B]">
-                {macros.hasAnyMacro ? formatMacroValue(macros.carbs) : '—'}
-              </Text>
-            </View>
-            <View className="flex-1">
-              <Text className="text-ui-labelSm text-[#667085]">Chất béo</Text>
-              <Text className="text-ui-titleMd text-[#24312B]">
-                {macros.hasAnyMacro ? formatMacroValue(macros.fat) : '—'}
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {/* Nội dung theo tab Bữa ăn / Tập luyện */}
-        {loading ? (
-          <View className="items-center gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-lg">
-            <ActivityIndicator color={STITCH_COLORS.primary} />
-            <Text className="text-ui-bodyMd text-[#667085]">
-              Đang tải nhật ký...
-            </Text>
-          </View>
-        ) : error ? (
-          <View className="gap-ui-sm rounded-ui-lg border border-[#B42318]/25 bg-[#FDECEC] p-ui-md">
-            <View className="flex-row items-center gap-ui-sm">
-              <AlertTriangle size={20} color={STITCH_COLORS.danger} />
-              <Text className="flex-1 text-ui-titleMd text-[#B42318]">
-                Không tải được nhật ký
-              </Text>
-            </View>
-            <Text className="text-ui-bodySm text-[#B42318]">{error}</Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={retry}
-              className="mt-ui-xs min-h-ui-minTouchTarget self-start justify-center rounded-ui-md border border-[#B42318]/30 bg-white px-ui-md active:opacity-80"
-            >
-              <Text className="text-ui-labelSm text-[#B42318]">Thử lại</Text>
-            </Pressable>
-          </View>
-        ) : activeSegment === 'meals' ? (
-          allMeals.length === 0 ? (
-            /* Trạng thái ngày chưa ghi gì */
-            <View className="items-center gap-ui-md rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-lg">
-              <View className="h-14 w-14 items-center justify-center rounded-ui-round bg-[#EEF6F0]">
-                <UtensilsCrossed size={28} color={STITCH_COLORS.primary} />
-              </View>
-              <View className="items-center gap-ui-xs">
-                <Text className="text-center text-ui-headlineMd text-[#24312B]">
-                  Ngày này chưa ghi món nào
-                </Text>
-                <Text className="text-center text-ui-bodyMd text-[#667085]">
-                  Bạn có thể ghi nhận bữa ăn tự do bất kỳ lúc nào mà không cần
-                  tạo kế hoạch trước.
-                </Text>
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Thêm món đầu tiên"
-                onPress={() =>
-                  navigate({
-                    kind: 'search',
-                    mealType: defaultMealTypeForNow(),
-                    date,
-                  })
-                }
-                className="min-h-ui-minTouchTarget w-full flex-row items-center justify-center gap-ui-xs rounded-ui-md bg-[#226B4D] px-ui-md py-ui-sm active:bg-[#18573D]"
-              >
-                <Plus size={16} color={STITCH_COLORS.onPrimary} />
-                <Text className="text-ui-labelLg text-white">
-                  Thêm món đầu tiên
-                </Text>
-              </Pressable>
-            </View>
-          ) : (
-            /* Danh sách 6 nhóm bữa ăn */
-            <View className="gap-ui-sm">
-              {MEAL_ORDER.map(type => {
-                const groupMeals = mealsByType[type];
-                const groupKcal = Math.round(
-                  groupMeals.reduce(
-                    (sum, meal) => sum + Number(meal.meal_kcal ?? 0),
-                    0,
-                  ),
-                );
-                const hasMeals = groupMeals.length > 0;
-
-                return (
+        {activeSegment === 'meals' ? (
+          <>
+            {/* N01: Thẻ tổng đã ăn, macro & mục tiêu hồ sơ */}
+            <View className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md">
+              <View className="flex-row items-center justify-between gap-ui-sm">
+                <View className="flex-1">
+                  <Text className="text-ui-titleMd text-[#24312B]">
+                    Tổng đã ăn thực tế
+                  </Text>
+                  <Text className="text-ui-bodySm text-[#667085]">
+                    {dailyKcalTarget !== null
+                      ? `Theo mục tiêu hồ sơ: ${formatNumberVN(
+                          dailyKcalTarget,
+                        )} kcal`
+                      : 'Chưa thiết lập mục tiêu calo trong hồ sơ'}
+                  </Text>
+                </View>
+                {remainingKcal !== null ? (
                   <View
-                    key={type}
-                    className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md"
+                    className={`shrink-0 rounded-ui-round px-ui-sm py-ui-xs ${
+                      isOverTarget ? 'bg-[#FDECEC]' : 'bg-[#EEF6F0]'
+                    }`}
                   >
-                    <View className="flex-row items-center justify-between gap-ui-sm">
-                      <View className="flex-1">
-                        <Text className="text-ui-titleMd text-[#24312B]">
-                          {MEAL_SHORT_LABELS[type]}
-                        </Text>
-                        <Text className="text-ui-bodySm text-[#667085]">
-                          {hasMeals
-                            ? `${formatNumberVN(groupKcal)} kcal đã ghi`
-                            : 'Chưa ghi món nào'}
-                        </Text>
-                      </View>
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Thêm món vào bữa ${MEAL_SHORT_LABELS[type]}`}
-                        onPress={() =>
-                          navigate({
-                            kind: 'search',
-                            mealType: type,
-                            date,
-                          })
-                        }
-                        className="min-h-ui-minTouchTarget flex-row items-center gap-ui-xs rounded-ui-md bg-[#EEF6F0] px-ui-sm active:opacity-80"
-                      >
-                        <Plus size={16} color={STITCH_COLORS.primary} />
-                        <Text className="text-ui-labelSm text-[#226B4D]">
-                          Thêm món
-                        </Text>
-                      </Pressable>
-                    </View>
+                    <Text
+                      className={`text-ui-labelSm ${
+                        isOverTarget ? 'text-[#B42318]' : 'text-[#226B4D]'
+                      }`}
+                    >
+                      {isOverTarget
+                        ? `Vượt ${formatNumberVN(Math.abs(remainingKcal))} kcal`
+                        : `Còn ${formatNumberVN(remainingKcal)} kcal`}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
 
-                    {groupMeals.map((meal, index) => {
-                      const planLink = findPlanLinkForMeal(meal, adherence);
-                      const mealKcal = Math.round(meal.meal_kcal ?? 0);
-                      return (
-                        <View
-                          key={`${getMealId(meal) || type}-${index}`}
-                          className="gap-ui-xs border-t border-[#E3E7E3] pt-ui-sm"
+              <View className="gap-ui-xs">
+                <View className="flex-row items-baseline">
+                  <Text className="text-ui-displayLgMobile text-[#24312B]">
+                    {formatNumberVN(totalKcal)}
+                  </Text>
+                  <Text className="text-ui-bodyMd text-[#667085]">
+                    {dailyKcalTarget !== null
+                      ? ` / ${formatNumberVN(dailyKcalTarget)} kcal`
+                      : ' kcal'}
+                  </Text>
+                </View>
+                <View className="h-[10px] w-full overflow-hidden rounded-ui-round bg-[#DCE5F5]">
+                  <View
+                    style={{
+                      width: `${progressPct}%`,
+                      backgroundColor: isOverTarget
+                        ? STITCH_COLORS.danger
+                        : STITCH_COLORS.primary,
+                    }}
+                    className="h-full rounded-ui-round"
+                  />
+                </View>
+              </View>
+
+              <View className="flex-row gap-ui-sm border-t border-[#E3E7E3] pt-ui-sm">
+                <View className="flex-1">
+                  <Text className="text-ui-labelSm text-[#667085]">Đạm</Text>
+                  <Text className="text-ui-titleMd text-[#24312B]">
+                    {macros.hasAnyMacro ? formatMacroValue(macros.protein) : '—'}
+                  </Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="text-ui-labelSm text-[#667085]">
+                    Tinh bột
+                  </Text>
+                  <Text className="text-ui-titleMd text-[#24312B]">
+                    {macros.hasAnyMacro ? formatMacroValue(macros.carbs) : '—'}
+                  </Text>
+                </View>
+                <View className="flex-1">
+                  <Text className="text-ui-labelSm text-[#667085]">
+                    Chất béo
+                  </Text>
+                  <Text className="text-ui-titleMd text-[#24312B]">
+                    {macros.hasAnyMacro ? formatMacroValue(macros.fat) : '—'}
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            {loading ? (
+              <View className="items-center gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-lg">
+                <ActivityIndicator color={STITCH_COLORS.primary} />
+                <Text className="text-ui-bodyMd text-[#667085]">
+                  Đang tải nhật ký...
+                </Text>
+              </View>
+            ) : error ? (
+              <View className="gap-ui-sm rounded-ui-lg border border-[#B42318]/25 bg-[#FDECEC] p-ui-md">
+                <View className="flex-row items-center gap-ui-sm">
+                  <AlertTriangle size={20} color={STITCH_COLORS.danger} />
+                  <Text className="flex-1 text-ui-titleMd text-[#B42318]">
+                    Không tải được nhật ký
+                  </Text>
+                </View>
+                <Text className="text-ui-bodySm text-[#B42318]">{error}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={retry}
+                  className="mt-ui-xs min-h-ui-minTouchTarget self-start justify-center rounded-ui-md border border-[#B42318]/30 bg-white px-ui-md active:opacity-80"
+                >
+                  <Text className="text-ui-labelSm text-[#B42318]">
+                    Thử lại
+                  </Text>
+                </Pressable>
+              </View>
+            ) : allMeals.length === 0 ? (
+              <View className="items-center gap-ui-md rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-lg">
+                <View className="h-14 w-14 items-center justify-center rounded-ui-round bg-[#EEF6F0]">
+                  <UtensilsCrossed size={28} color={STITCH_COLORS.primary} />
+                </View>
+                <View className="items-center gap-ui-xs">
+                  <Text className="text-center text-ui-headlineMd text-[#24312B]">
+                    Ngày này chưa ghi món nào
+                  </Text>
+                  <Text className="text-center text-ui-bodyMd text-[#667085]">
+                    Bạn có thể ghi nhận bữa ăn tự do bất kỳ lúc nào mà không cần
+                    tạo kế hoạch trước.
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Thêm món đầu tiên"
+                  onPress={() =>
+                    navigate({
+                      kind: 'search',
+                      mealType: defaultMealTypeForNow(),
+                      date,
+                    })
+                  }
+                  className="min-h-ui-minTouchTarget w-full flex-row items-center justify-center gap-ui-xs rounded-ui-md bg-[#226B4D] px-ui-md py-ui-sm active:bg-[#18573D]"
+                >
+                  <Plus size={16} color={STITCH_COLORS.onPrimary} />
+                  <Text className="text-ui-labelLg text-white">
+                    Thêm món đầu tiên
+                  </Text>
+                </Pressable>
+              </View>
+            ) : (
+              <View className="gap-ui-sm">
+                {MEAL_ORDER.map(type => {
+                  const groupMeals = mealsByType[type];
+                  const groupKcal = Math.round(
+                    groupMeals.reduce(
+                      (sum, meal) => sum + Number(meal.meal_kcal ?? 0),
+                      0,
+                    ),
+                  );
+                  const hasMeals = groupMeals.length > 0;
+
+                  return (
+                    <View
+                      key={type}
+                      className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md"
+                    >
+                      <View className="flex-row items-center justify-between gap-ui-sm">
+                        <View className="flex-1">
+                          <Text className="text-ui-titleMd text-[#24312B]">
+                            {MEAL_SHORT_LABELS[type]}
+                          </Text>
+                          <Text className="text-ui-bodySm text-[#667085]">
+                            {hasMeals
+                              ? `${formatNumberVN(groupKcal)} kcal đã ghi`
+                              : 'Chưa ghi món nào'}
+                          </Text>
+                        </View>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel={`Thêm món vào bữa ${MEAL_SHORT_LABELS[type]}`}
+                          onPress={() =>
+                            navigate({
+                              kind: 'search',
+                              mealType: type,
+                              date,
+                            })
+                          }
+                          className="min-h-ui-minTouchTarget flex-row items-center gap-ui-xs rounded-ui-md bg-[#EEF6F0] px-ui-sm active:opacity-80"
                         >
-                          <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel={`Xem chi tiết ${getMealTitle(meal)}`}
-                            onPress={() =>
-                              navigate({
-                                kind: 'detail',
-                                meal,
-                                planLink,
-                                date,
-                              })
-                            }
-                            className="-mx-ui-xs flex-row items-start justify-between gap-ui-sm rounded-ui-sm p-ui-xs active:bg-[#F8FAF8]"
-                          >
-                            <View className="flex-1 gap-ui-xs">
-                              <Text className="text-ui-bodyMd font-medium text-[#24312B]">
-                                {getMealTitle(meal)}
-                              </Text>
-                              <Text className="text-ui-bodySm text-[#667085]">
-                                {getMealWeightDisplay(meal)} ·{' '}
-                                {formatNumberVN(mealKcal)} kcal
-                              </Text>
-                            </View>
-                            <View className="mt-ui-xs shrink-0">
-                              <ChevronRight
-                                size={16}
-                                color={STITCH_COLORS.mutedText}
-                              />
-                            </View>
-                          </Pressable>
+                          <Plus size={16} color={STITCH_COLORS.primary} />
+                          <Text className="text-ui-labelSm text-[#226B4D]">
+                            Thêm món
+                          </Text>
+                        </Pressable>
+                      </View>
 
-                          {planLink ? (
-                            <View className="flex-row items-center justify-between gap-ui-sm">
-                              <View className="flex-row items-center gap-ui-xs rounded-ui-round bg-[#EEF6F0] px-ui-sm py-ui-xs">
-                                <CalendarCheck
-                                  size={14}
-                                  color={STITCH_COLORS.primary}
-                                />
-                                <Text className="text-ui-labelSm text-[#226B4D]">
-                                  Từ lịch trình
+                      {groupMeals.map((meal, index) => {
+                        const planLink = findPlanLinkForMeal(meal, adherence);
+                        const mealKcal = Math.round(meal.meal_kcal ?? 0);
+                        return (
+                          <View
+                            key={`${getMealId(meal) || type}-${index}`}
+                            className="gap-ui-xs border-t border-[#E3E7E3] pt-ui-sm"
+                          >
+                            <Pressable
+                              accessibilityRole="button"
+                              accessibilityLabel={`Xem chi tiết ${getMealTitle(
+                                meal,
+                              )}`}
+                              onPress={() =>
+                                navigate({
+                                  kind: 'detail',
+                                  meal,
+                                  planLink,
+                                  date,
+                                })
+                              }
+                              className="-mx-ui-xs flex-row items-start justify-between gap-ui-sm rounded-ui-sm p-ui-xs active:bg-[#F8FAF8]"
+                            >
+                              <View className="flex-1 gap-ui-xs">
+                                <Text className="text-ui-bodyMd font-medium text-[#24312B]">
+                                  {getMealTitle(meal)}
+                                </Text>
+                                <Text className="text-ui-bodySm text-[#667085]">
+                                  {getMealWeightDisplay(meal)} ·{' '}
+                                  {formatNumberVN(mealKcal)} kcal
                                 </Text>
                               </View>
-                              {onOpenPlan ? (
-                                <Pressable
-                                  accessibilityRole="button"
-                                  accessibilityLabel="Mở bữa kế hoạch"
-                                  onPress={() =>
-                                    onOpenPlan(planLink.date || date)
-                                  }
-                                  className="min-h-ui-minTouchTarget flex-row items-center gap-ui-xs px-ui-xs active:opacity-70"
-                                >
-                                  <Text className="text-ui-labelSm text-[#226B4D]">
-                                    Mở bữa kế hoạch
-                                  </Text>
-                                  <ArrowUpRight
+                              <View className="mt-ui-xs shrink-0">
+                                <ChevronRight
+                                  size={16}
+                                  color={STITCH_COLORS.mutedText}
+                                />
+                              </View>
+                            </Pressable>
+
+                            {planLink ? (
+                              <View className="flex-row items-center justify-between gap-ui-sm">
+                                <View className="flex-row items-center gap-ui-xs rounded-ui-round bg-[#EEF6F0] px-ui-sm py-ui-xs">
+                                  <CalendarCheck
                                     size={14}
                                     color={STITCH_COLORS.primary}
                                   />
-                                </Pressable>
-                              ) : null}
-                            </View>
-                          ) : null}
-                        </View>
-                      );
-                    })}
-                  </View>
-                );
-              })}
-            </View>
-          )
+                                  <Text className="text-ui-labelSm text-[#226B4D]">
+                                    Từ lịch trình
+                                  </Text>
+                                </View>
+                                {onOpenPlan ? (
+                                  <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Mở bữa kế hoạch"
+                                    onPress={() =>
+                                      onOpenPlan(planLink.date || date)
+                                    }
+                                    className="min-h-ui-minTouchTarget flex-row items-center gap-ui-xs px-ui-xs active:opacity-70"
+                                  >
+                                    <Text className="text-ui-labelSm text-[#226B4D]">
+                                      Mở bữa kế hoạch
+                                    </Text>
+                                    <ArrowUpRight
+                                      size={14}
+                                      color={STITCH_COLORS.primary}
+                                    />
+                                  </Pressable>
+                                ) : null}
+                              </View>
+                            ) : null}
+                          </View>
+                        );
+                      })}
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </>
         ) : (
-          /* Mục Tập luyện */
-          <View className="gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-md">
-            <View className="flex-row items-center justify-between gap-ui-sm">
-              <Text className="text-ui-titleMd text-[#24312B]">
-                Buổi tập đã ghi nhận
-              </Text>
-              <Text className="text-ui-labelSm text-[#667085]">
-                {formatNumberVN(totalBurnedKcal)} kcal tiêu hao
-              </Text>
-            </View>
+          /* T01: Nhật ký tập luyện */
+          <>
+            <WorkoutDiarySection
+              date={date}
+              today={today}
+              workouts={workouts}
+              workoutStates={workoutStates}
+              totalWorkoutMinutes={totalWorkoutMinutes}
+              totalBurnedKcal={totalBurnedKcal}
+              loading={loading}
+              error={error}
+              onOpenLogWorkout={() =>
+                navigate({ kind: 'logWorkout', date, from: 'main' })
+              }
+              onOpenLibrary={() =>
+                navigate({ kind: 'workoutLibrary', date })
+              }
+              onOpenPlan={onOpenPlan}
+              onWorkoutDeleted={reload}
+            />
 
-            {workouts.length === 0 ? (
-              <Text className="text-ui-bodySm text-[#667085]">
-                Chưa có buổi tập nào được xác nhận hôm nay. Bạn có thể ghi nhận
-                từ Lịch trình hoặc thêm buổi tập tự do.
-              </Text>
-            ) : (
-              workouts.map(workout => (
-                <View
-                  key={workout.id}
-                  className="flex-row items-center justify-between gap-ui-sm border-t border-[#E3E7E3] pt-ui-sm"
-                >
-                  <View className="flex-row items-center gap-ui-sm">
-                    <View className="h-10 w-10 items-center justify-center rounded-ui-md bg-[#EEF6F0]">
-                      <Dumbbell size={18} color={STITCH_COLORS.primary} />
-                    </View>
-                    <View>
-                      <Text className="text-ui-bodyMd font-medium text-[#24312B]">
-                        {WORKOUT_LABELS[workout.activity_type] ??
-                          workout.activity_type}
-                      </Text>
-                      <Text className="text-ui-bodySm text-[#667085]">
-                        {workout.duration_minutes} phút
-                      </Text>
-                    </View>
-                  </View>
-                  <Text className="text-ui-bodySm font-semibold text-[#226B4D]">
-                    {formatNumberVN(workout.burned_kcal)} kcal
+            {loading ? (
+              <View className="items-center gap-ui-sm rounded-ui-lg border border-[#E3E7E3] bg-white p-ui-lg">
+                <ActivityIndicator color={STITCH_COLORS.primary} />
+                <Text className="text-ui-bodyMd text-[#667085]">
+                  Đang tải nhật ký tập...
+                </Text>
+              </View>
+            ) : error ? (
+              <View className="gap-ui-sm rounded-ui-lg border border-[#B42318]/25 bg-[#FDECEC] p-ui-md">
+                <View className="flex-row items-center gap-ui-sm">
+                  <AlertTriangle size={20} color={STITCH_COLORS.danger} />
+                  <Text className="flex-1 text-ui-titleMd text-[#B42318]">
+                    Không tải được nhật ký tập
                   </Text>
                 </View>
-              ))
-            )}
-          </View>
+                <Text className="text-ui-bodySm text-[#B42318]">{error}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  onPress={retry}
+                  className="mt-ui-xs min-h-ui-minTouchTarget self-start justify-center rounded-ui-md border border-[#B42318]/30 bg-white px-ui-md active:opacity-80"
+                >
+                  <Text className="text-ui-labelSm text-[#B42318]">
+                    Thử lại
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
+          </>
         )}
       </ScrollView>
     </Screen>

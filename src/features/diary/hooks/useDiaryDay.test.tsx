@@ -4,6 +4,8 @@ import {
   nutritionService,
   type DailyDashboard,
   type DiaryMeal,
+  type PlanAdherenceResponse,
+  type PlanWorkoutStateResponse,
 } from '../../../core/services/nutrition.service';
 import { workoutService } from '../../../core/services/workout.service';
 import { useDiaryDay } from './useDiaryDay';
@@ -24,6 +26,7 @@ jest.mock('../../../core/services/nutrition.service', () => ({
     searchHistory: jest.fn(),
     getMacroTargets: jest.fn(),
     getActiveAdherence: jest.fn(),
+    getPlanWorkoutState: jest.fn(),
   },
 }));
 
@@ -176,4 +179,47 @@ test('reports daily load error and recovers cleanly on retry without reloading t
   expect(current.error).toBeNull();
   expect(current.totalKcal).toBe(540);
   expect(nutritionService.getMacroTargets).toHaveBeenCalledTimes(1);
+});
+
+test('computes workout totals and resolves linked plan workout states', async () => {
+  jest.mocked(workoutService.getWorkouts).mockResolvedValue([
+    {
+      id: 'w-1',
+      activity_type: 'RUNNING',
+      duration_minutes: 35,
+      burned_kcal: 165,
+      date: TODAY,
+    },
+    {
+      id: 'w-2',
+      activity_type: 'YOGA',
+      duration_minutes: 20,
+      burned_kcal: 120,
+      date: TODAY,
+    },
+  ]);
+  jest.mocked(nutritionService.getActiveAdherence).mockResolvedValue({
+    date: TODAY,
+    plan_id: 'plan-1',
+    plan_day: {
+      day: 1,
+      workout: { activity: 'Đi bộ nhanh ngoài trời', duration_minutes: 35 },
+    },
+  } as unknown as PlanAdherenceResponse);
+  jest.mocked(nutritionService.getPlanWorkoutState).mockResolvedValue({
+    plan_id: 'plan-1',
+    date: TODAY,
+    workout_index: 0,
+    workout: { activity: 'Đi bộ nhanh ngoài trời', duration_minutes: 35 },
+    status: 'COMPLETED',
+    workout_id: 'w-1',
+    completed_at: '2026-12-16T08:00:00Z',
+    skipped_at: null,
+  } as PlanWorkoutStateResponse);
+
+  await mount();
+  expect(current.totalWorkoutMinutes).toBe(55);
+  expect(current.totalBurnedKcal).toBe(285);
+  expect(current.workoutStates).toHaveLength(1);
+  expect(current.workoutStates[0].workout_id).toBe('w-1');
 });

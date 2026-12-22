@@ -4,8 +4,14 @@ import type {
   FoodCatalogItem,
   MealType,
   PlanAdherenceResponse,
+  PlanWorkoutStateResponse,
 } from '../../core/services/nutrition.service';
 import type { SuggestMenuItem } from '../../core/services/ai.service';
+import type {
+  ActivityType,
+  ExerciseTemplate,
+  Workout,
+} from '../../core/services/workout.service';
 
 export const STITCH_COLORS = {
   primary: '#226B4D',
@@ -52,14 +58,61 @@ export const MEAL_FULL_LABELS: Record<MealType, string> = {
   POST_WORKOUT: 'Sau tập',
 };
 
+export const WORKOUT_ACTIVITY_ORDER: ActivityType[] = [
+  'RUNNING',
+  'CYCLING',
+  'WEIGHT_LIFTING',
+  'YOGA',
+  'SWIMMING',
+  'CARDIO',
+];
+
 export const WORKOUT_LABELS: Record<string, string> = {
   RUNNING: 'Chạy bộ',
   CYCLING: 'Đạp xe',
   WEIGHT_LIFTING: 'Tập tạ',
   WEIGHT_TRAINING: 'Tập tạ',
   YOGA: 'Yoga',
-  SWIMMING: 'Bơi lội',
+  SWIMMING: 'Bơi',
   CARDIO: 'Cardio',
+};
+
+const DIFFICULTY_LABELS: Record<string, string> = {
+  EASY: 'Cơ bản',
+  BEGINNER: 'Cơ bản',
+  LIGHT: 'Nhẹ nhàng',
+  MEDIUM: 'Trung bình',
+  MODERATE: 'Trung bình',
+  INTERMEDIATE: 'Trung bình',
+  HARD: 'Nâng cao',
+  ADVANCED: 'Nâng cao',
+};
+
+const MUSCLE_GROUP_LABELS: Record<string, string> = {
+  LEGS: 'Chân',
+  LEG: 'Chân',
+  THIGHS: 'Đùi',
+  QUADS: 'Đùi',
+  HAMSTRINGS: 'Đùi sau',
+  GLUTES: 'Mông',
+  CALVES: 'Bắp chân',
+  CARDIO: 'Tim mạch',
+  HEART: 'Tim mạch',
+  CHEST: 'Ngực',
+  SHOULDERS: 'Vai',
+  SHOULDER: 'Vai',
+  BACK: 'Lưng',
+  ARMS: 'Tay',
+  BICEPS: 'Tay trước',
+  TRICEPS: 'Tay sau',
+  CORE: 'Cơ lõi',
+  ABS: 'Bụng',
+  FULL_BODY: 'Toàn thân',
+  FULLBODY: 'Toàn thân',
+  UPPER_BODY: 'Thân trên',
+  LOWER_BODY: 'Thân dưới',
+  FLEXIBILITY: 'Giãn cơ',
+  MOBILITY: 'Linh hoạt',
 };
 
 export function todayIso(now = new Date()): string {
@@ -376,4 +429,118 @@ export function extractUserAllergies(
   return allergies
     .map(item => (typeof item === 'string' ? item : item?.allergen_name))
     .filter((value): value is string => Boolean(value && value.trim()));
+}
+
+export function formatActivityLabel(activityType?: string | null): string {
+  if (!activityType) return 'Tập luyện';
+  const normalized = activityType.trim().toUpperCase();
+  return WORKOUT_LABELS[normalized] ?? WORKOUT_LABELS[activityType] ?? activityType;
+}
+
+export function formatDifficultyLabel(difficulty?: string | null): string {
+  if (!difficulty || !difficulty.trim()) return '—';
+  const key = difficulty.trim().toUpperCase();
+  return DIFFICULTY_LABELS[key] ?? difficulty.trim();
+}
+
+export function formatMuscleGroups(groups?: string[] | null): string {
+  if (!groups || !Array.isArray(groups) || groups.length === 0) return '—';
+  const labels = groups
+    .map(raw => {
+      const cleaned = raw.trim();
+      if (!cleaned) return '';
+      const key = cleaned.toUpperCase().replace(/[\s-]+/g, '_');
+      return MUSCLE_GROUP_LABELS[key] ?? cleaned;
+    })
+    .filter(Boolean);
+  return labels.length > 0 ? labels.join(' & ') : '—';
+}
+
+export interface NormalizedExerciseTemplate {
+  id: string;
+  code: string;
+  activityType: ActivityType;
+  activityLabel: string;
+  nameVi: string;
+  nameEn: string | null;
+  muscleGroups: string[];
+  muscleGroupsLabel: string;
+  difficultyLabel: string;
+  defaultDurationMinutes: number | null;
+  demoVideoUrl: string | null;
+  demoVideoDuration: string | null;
+  coverEmoji: string | null;
+}
+
+export function normalizeExerciseTemplate(
+  raw: ExerciseTemplate,
+): NormalizedExerciseTemplate {
+  const activityType: ActivityType =
+    raw.activity_type === 'WEIGHT_TRAINING'
+      ? 'WEIGHT_LIFTING'
+      : raw.activity_type || 'CARDIO';
+  const muscleGroups = Array.isArray(raw.muscle_groups)
+    ? raw.muscle_groups.filter(
+        (item): item is string => typeof item === 'string' && Boolean(item.trim()),
+      )
+    : [];
+  const duration =
+    typeof raw.default_duration_minutes === 'number' &&
+    Number.isFinite(raw.default_duration_minutes) &&
+    raw.default_duration_minutes > 0
+      ? Math.round(raw.default_duration_minutes)
+      : null;
+
+  return {
+    id: raw.id,
+    code: raw.code,
+    activityType,
+    activityLabel: formatActivityLabel(activityType),
+    nameVi: raw.name_vi?.trim() || raw.name_en?.trim() || formatActivityLabel(activityType),
+    nameEn: raw.name_en ?? null,
+    muscleGroups,
+    muscleGroupsLabel: formatMuscleGroups(muscleGroups),
+    difficultyLabel: formatDifficultyLabel(raw.difficulty),
+    defaultDurationMinutes: duration,
+    demoVideoUrl: raw.demo_video_url?.trim() || null,
+    demoVideoDuration: raw.demo_video_duration?.trim() || null,
+    coverEmoji: raw.cover_emoji?.trim() || null,
+  };
+}
+
+export interface PlanWorkoutLink {
+  planId: string;
+  date: string;
+  workoutIndex: number;
+  planActivityTitle?: string | null;
+}
+
+export function findPlanLinkForWorkout(
+  workout: Workout,
+  workoutStates: PlanWorkoutStateResponse[],
+): PlanWorkoutLink | null {
+  if (!workout.id || !workoutStates.length) return null;
+  const matched = workoutStates.find(
+    state => state.workout_id && state.workout_id === workout.id,
+  );
+  if (!matched) return null;
+  return {
+    planId: matched.plan_id,
+    date: matched.date,
+    workoutIndex: matched.workout_index,
+    planActivityTitle: matched.workout?.activity ?? null,
+  };
+}
+
+export function getWorkoutDisplayTitle(
+  workout: Workout,
+  planLink?: PlanWorkoutLink | null,
+): string {
+  const fromPlan = planLink?.planActivityTitle?.trim();
+  if (fromPlan) return fromPlan;
+  const fromTemplate = workout.template?.name_vi?.trim();
+  if (fromTemplate) return fromTemplate;
+  const fromWorkout = workout.name?.trim() || workout.activity?.trim();
+  if (fromWorkout) return fromWorkout;
+  return formatActivityLabel(workout.activity_type);
 }

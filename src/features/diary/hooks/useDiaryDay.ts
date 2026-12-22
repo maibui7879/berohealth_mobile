@@ -6,7 +6,9 @@ import {
   type DiaryMeal,
   type MacroTargets,
   type MealType,
+  type NutritionPlanDay,
   type PlanAdherenceResponse,
+  type PlanWorkoutStateResponse,
 } from '../../../core/services/nutrition.service';
 import {
   workoutService,
@@ -29,6 +31,12 @@ interface DaySnapshot {
   historyMeals: DiaryMeal[];
   workouts: Workout[];
   adherence: PlanAdherenceResponse | null;
+  workoutStates: PlanWorkoutStateResponse[];
+}
+
+function plannedWorkoutCount(day?: NutritionPlanDay): number {
+  if (!day?.workout) return 0;
+  return Array.isArray(day.workout) ? day.workout.length : 1;
 }
 
 export function useDiaryDay(initialDate?: string) {
@@ -75,6 +83,7 @@ export function useDiaryDay(initialDate?: string) {
       historyMeals: [],
       workouts: [],
       adherence: null,
+      workoutStates: [],
     };
     setSnapshot(base);
 
@@ -90,8 +99,26 @@ export function useDiaryDay(initialDate?: string) {
         .getActiveAdherence(date, controller.signal)
         .catch(() => null),
     ])
-      .then(([daily, history, sessions, activeAdherence]) => {
+      .then(async ([daily, history, sessions, activeAdherence]) => {
         if (controller.signal.aborted) return;
+
+        let workoutStates: PlanWorkoutStateResponse[] = [];
+        const planId = activeAdherence?.plan_id;
+        const count = plannedWorkoutCount(activeAdherence?.plan_day);
+        if (planId && count > 0) {
+          const settled = await Promise.all(
+            Array.from({ length: count }, (_, idx) =>
+              nutritionService
+                .getPlanWorkoutState(planId, date, idx, controller.signal)
+                .catch(() => null),
+            ),
+          );
+          if (controller.signal.aborted) return;
+          workoutStates = settled.filter(
+            (item): item is PlanWorkoutStateResponse => item !== null,
+          );
+        }
+
         setSnapshot({
           date,
           loading: false,
@@ -100,6 +127,7 @@ export function useDiaryDay(initialDate?: string) {
           historyMeals: Array.isArray(history) ? history : [],
           workouts: Array.isArray(sessions) ? sessions : [],
           adherence: activeAdherence,
+          workoutStates,
         });
       })
       .catch(reason => {
@@ -115,6 +143,7 @@ export function useDiaryDay(initialDate?: string) {
           historyMeals: [],
           workouts: [],
           adherence: null,
+          workoutStates: [],
         });
       });
 
@@ -133,6 +162,10 @@ export function useDiaryDay(initialDate?: string) {
     [current?.workouts],
   );
   const adherence = current?.adherence ?? null;
+  const workoutStates = useMemo(
+    () => current?.workoutStates ?? [],
+    [current?.workoutStates],
+  );
   const loading = !current || current.loading;
   const error = current?.error ?? null;
 
@@ -288,6 +321,14 @@ export function useDiaryDay(initialDate?: string) {
     [workouts],
   );
 
+  const totalWorkoutMinutes = useMemo(
+    () =>
+      Math.round(
+        workouts.reduce((sum, w) => sum + Number(w.duration_minutes ?? 0), 0),
+      ),
+    [workouts],
+  );
+
   return {
     today: todayIso(),
     date,
@@ -299,7 +340,9 @@ export function useDiaryDay(initialDate?: string) {
     macros,
     workouts,
     totalBurnedKcal,
+    totalWorkoutMinutes,
     adherence,
+    workoutStates,
     loading,
     error,
     reload,

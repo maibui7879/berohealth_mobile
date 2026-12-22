@@ -1,17 +1,24 @@
 import {
   extractUserAllergies,
   findPlanLinkForMeal,
+  findPlanLinkForWorkout,
+  formatActivityLabel,
   formatDiaryHeaderDate,
+  formatDifficultyLabel,
   formatMacroValue,
+  formatMuscleGroups,
   getMealWeightDisplay,
+  getWorkoutDisplayTitle,
   normalizeAiSuggestedItem,
   normalizeCatalogFood,
+  normalizeExerciseTemplate,
   normalizeFavoriteFood,
   shiftIsoDate,
 } from './diary-helpers';
 import type {
   DiaryMeal,
   PlanAdherenceResponse,
+  PlanWorkoutStateResponse,
 } from '../../core/services/nutrition.service';
 
 describe('diary-helpers', () => {
@@ -133,5 +140,62 @@ describe('diary-helpers', () => {
     expect(
       extractUserAllergies([{ allergen_name: 'Hải sản' }, { allergen_name: 'Đậu phộng' }]),
     ).toEqual(['Hải sản', 'Đậu phộng']);
+  });
+
+  test('normalizes workout templates, labels, and plan workout links', () => {
+    expect(formatActivityLabel('WEIGHT_LIFTING')).toBe('Tập tạ');
+    expect(formatActivityLabel('SWIMMING')).toBe('Bơi');
+    expect(formatDifficultyLabel('EASY')).toBe('Cơ bản');
+    expect(formatDifficultyLabel('MEDIUM')).toBe('Trung bình');
+    expect(formatDifficultyLabel('HARD')).toBe('Nâng cao');
+    expect(formatMuscleGroups(['LEGS', 'CARDIO'])).toBe('Chân & Tim mạch');
+    expect(formatMuscleGroups([])).toBe('—');
+
+    const tpl = normalizeExerciseTemplate({
+      id: 'tpl-1',
+      code: 'RUN-EASY-01',
+      activity_type: 'RUNNING',
+      name_vi: 'Chạy bộ nhịp đều',
+      muscle_groups: ['LEGS', 'CARDIO'],
+      difficulty: 'EASY',
+      default_duration_minutes: 30,
+      demo_video_url: 'https://example.com/run.mp4',
+    });
+    expect(tpl.activityLabel).toBe('Chạy bộ');
+    expect(tpl.muscleGroupsLabel).toBe('Chân & Tim mạch');
+    expect(tpl.difficultyLabel).toBe('Cơ bản');
+    expect(tpl.defaultDurationMinutes).toBe(30);
+    expect(tpl.demoVideoUrl).toBe('https://example.com/run.mp4');
+
+    const workout = {
+      id: 'w-99',
+      activity_type: 'RUNNING',
+      duration_minutes: 35,
+      burned_kcal: 165,
+      date: '2026-12-16',
+    };
+    const states: PlanWorkoutStateResponse[] = [
+      {
+        plan_id: 'plan-7',
+        date: '2026-12-16',
+        workout_index: 0,
+        workout: { activity: 'Đi bộ nhanh ngoài trời', duration_minutes: 35 },
+        status: 'COMPLETED',
+        workout_id: 'w-99',
+        completed_at: '2026-12-16T08:00:00Z',
+        skipped_at: null,
+      },
+    ];
+    const link = findPlanLinkForWorkout(workout, states);
+    expect(link).toEqual({
+      planId: 'plan-7',
+      date: '2026-12-16',
+      workoutIndex: 0,
+      planActivityTitle: 'Đi bộ nhanh ngoài trời',
+    });
+    expect(getWorkoutDisplayTitle(workout, link)).toBe(
+      'Đi bộ nhanh ngoài trời',
+    );
+    expect(getWorkoutDisplayTitle(workout, null)).toBe('Chạy bộ');
   });
 });
