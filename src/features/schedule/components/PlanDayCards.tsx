@@ -4,6 +4,7 @@ import Clock3 from 'lucide-react-native/icons/clock-3';
 import Footprints from 'lucide-react-native/icons/footprints';
 import Dumbbell from 'lucide-react-native/icons/dumbbell';
 import Utensils from 'lucide-react-native/icons/utensils';
+import Ban from 'lucide-react-native/icons/ban';
 import { ChevronRight } from 'lucide-react-native';
 import { Card, colors } from '../../../components';
 import type {
@@ -15,6 +16,7 @@ import type {
 } from '../../../core/services/nutrition.service';
 import { planWorkouts } from '../hooks/useSchedule';
 import { amount, mealNames, shortDate } from '../plan-display';
+import { mealStatusNames } from '../meal-display';
 
 export function PlanBadge({
   label,
@@ -30,15 +32,15 @@ export function PlanBadge({
     : positive
     ? colors.primary
     : colors.mutedText;
-  const Icon = positive ? Check : Clock3;
+  const Icon = danger ? Ban : positive ? Check : Clock3;
   return (
     <View
-      className={`self-start flex-row items-center gap-ui-xs px-ui-sm py-ui-xs rounded-ui-round ${
+      className={`self-start flex-row items-center gap-ui-xs px-ui-xs py-ui-xs rounded-ui-round border ${
         danger
-          ? 'bg-brand-dangerTint'
+          ? 'bg-brand-dangerTint border-transparent'
           : positive
-          ? 'bg-brand-primaryTint'
-          : 'bg-brand-background'
+          ? 'bg-brand-primaryTint border-transparent'
+          : 'bg-brand-background border-brand-border'
       }`}
     >
       <Icon size={12} color={color} />
@@ -85,6 +87,7 @@ export function PlanDayCards({
   today,
   mealStates,
   workoutStates,
+  progressLoading = false,
   onMealPress,
   onWorkoutPress,
 }: {
@@ -94,6 +97,7 @@ export function PlanDayCards({
   today: string;
   mealStates: PlanMealStateResponse[];
   workoutStates: PlanWorkoutStateResponse[];
+  progressLoading?: boolean;
   onMealPress: (meal: NutritionPlanMeal, index: number) => void;
   onWorkoutPress: (workout: NutritionPlanWorkout, index: number) => void;
 }) {
@@ -109,15 +113,14 @@ export function PlanDayCards({
         meals.map((meal, index) => {
           const state = mealStates.find(item => item.meal_index === index);
           const positive = state?.status === 'FINISHED';
-          const label = !state
-            ? 'Chưa có trạng thái'
-            : state.status === 'FINISHED'
-            ? 'Đã ghi nhận'
-            : state.status === 'IN_PROGRESS'
-            ? 'Ghi nhận một phần'
-            : state.status === 'SKIPPED'
-            ? 'Đã bỏ qua'
-            : 'Chưa ghi nhận';
+          const label =
+            selectedDate > today
+              ? 'Chưa đến ngày ăn'
+              : !state
+              ? progressLoading
+                ? 'Đang tải'
+                : 'Chưa tải được'
+              : mealStatusNames[state.status];
           const time =
             meal.scheduled_time ??
             selectedDay?.schedule?.find(
@@ -199,8 +202,12 @@ export function PlanDayCards({
                   <PlanBadge
                     positive={state?.status === 'COMPLETED'}
                     label={
-                      !state
-                        ? 'Chưa có trạng thái'
+                      selectedDate > today
+                        ? 'Chưa đến ngày tập'
+                        : !state
+                        ? progressLoading
+                          ? 'Đang tải'
+                          : 'Chưa tải được'
                         : state.status === 'COMPLETED'
                         ? 'Đã hoàn thành'
                         : state.status === 'SKIPPED'
