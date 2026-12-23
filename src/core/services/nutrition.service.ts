@@ -334,10 +334,18 @@ export interface NutritionPlanMeal {
 }
 
 export interface NutritionPlanWorkout {
+  template_id?: string | null;
+  template_code?: string | null;
+  activity_type?: string | null;
   activity?: string | null;
+  name?: string | null;
   duration_minutes?: number;
   burned_kcal?: number | null;
   note?: string;
+  demo_video_url?: string | null;
+  cover_emoji?: string | null;
+  muscle_groups?: string[] | null;
+  difficulty?: string | null;
   scheduled_time?: string;
   start_time?: string;
   end_time?: string;
