@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   BackHandler,
@@ -42,18 +42,26 @@ import {
 
 export function ScheduleScreen({
   initialDate,
+  initialPlan,
   initialPage = 'main',
+  initialMealIndex = 0,
+  initialWorkoutIndex,
   onOpenChat,
   onSubscreenChange,
   onEditProfile,
 }: {
   initialDate?: string;
-  initialPage?: 'main' | 'setup';
+  initialPlan?: NutritionPlan;
+  initialPage?: 'main' | 'history' | 'setup' | 'meal' | 'workout';
+  initialMealIndex?: number;
+  initialWorkoutIndex?: number;
   onOpenChat?: () => void;
   onSubscreenChange?: (open: boolean) => void;
   onEditProfile?: () => void;
 }) {
-  const [viewedPlan, setViewedPlan] = useState<NutritionPlan | null>(null);
+  const [viewedPlan, setViewedPlan] = useState<NutritionPlan | null>(
+    initialPlan ?? null,
+  );
   const schedule = useSchedule(viewedPlan, initialDate);
   const {
     today,
@@ -76,7 +84,7 @@ export function ScheduleScreen({
   const [page, setPage] = useState<
     'main' | 'history' | 'setup' | 'meal' | 'workout'
   >(initialPage);
-  const [mealIndex, setMealIndex] = useState(0);
+  const [mealIndex, setMealIndex] = useState(initialMealIndex);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [adjustmentMenuOpen, setAdjustmentMenuOpen] = useState(false);
   const [detail, setDetail] = useState<{
@@ -84,6 +92,30 @@ export function ScheduleScreen({
     index: number;
   } | null>(null);
   const meals = selectedDay?.meals ?? [];
+  const handledWorkoutRequest = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (initialWorkoutIndex === undefined || !plan || !selectedDay) return;
+    const requestKey = `${plan.id}:${selectedDate}:${initialWorkoutIndex}`;
+    if (handledWorkoutRequest.current === requestKey) return;
+    const workouts = selectedDay.workout
+      ? Array.isArray(selectedDay.workout)
+        ? selectedDay.workout
+        : [selectedDay.workout]
+      : [];
+    const workout = workouts[initialWorkoutIndex];
+    if (!workout) return;
+    handledWorkoutRequest.current = requestKey;
+    setDetail({ workout, index: initialWorkoutIndex });
+    setPage('workout');
+    onSubscreenChange?.(true);
+  }, [
+    initialWorkoutIndex,
+    onSubscreenChange,
+    plan,
+    selectedDate,
+    selectedDay,
+  ]);
 
   useEffect(() => {
     if (initialDate) setSelectedDate(initialDate);

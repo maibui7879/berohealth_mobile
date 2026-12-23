@@ -92,7 +92,6 @@ export function useSchedule(
       .listPlans({ status: 'ACTIVE', is_template: false }, controller.signal)
       .then(plans => {
         if (!controller.signal.aborted) {
-          const today = localDate();
           setPlan(
             plans.find(
               item =>

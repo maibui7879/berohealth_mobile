@@ -17,11 +17,18 @@ import Plus from 'lucide-react-native/icons/plus';
 import Sparkles from 'lucide-react-native/icons/sparkles';
 import UtensilsCrossed from 'lucide-react-native/icons/utensils-crossed';
 import { Screen } from '../../../components';
+import { useAuth } from '../../../core/auth';
 import type {
   DiaryMeal,
   MealType,
 } from '../../../core/services/nutrition.service';
-import { WorkoutDiarySection } from '../components';
+import {
+  formatWeightKg,
+  getWeightOnDate,
+  markWeightPromptHandled,
+  saveTodayWeight,
+} from '../../../core/services/weight.service';
+import { TodayWeightCard, WorkoutDiarySection } from '../components';
 import { useDiaryDay } from '../hooks/useDiaryDay';
 import {
   MEAL_ORDER,
@@ -48,6 +55,7 @@ import { AiMealSuggestScreen } from './AiMealSuggestScreen';
 import { WorkoutLibraryScreen } from './WorkoutLibraryScreen';
 import { WorkoutTemplateDetailScreen } from './WorkoutTemplateDetailScreen';
 import { LogWorkoutScreen } from './LogWorkoutScreen';
+import { WeightEntryModal } from '../../weight/components/WeightEntryModal';
 
 type DiaryTab = 'meals' | 'workouts';
 
@@ -117,8 +125,55 @@ export function DiaryScreen({
     retry,
   } = useDiaryDay();
 
+  const { user, updateUser } = useAuth();
   const [activeSegment, setActiveSegment] = useState<DiaryTab>(initialTab);
   const [route, setRoute] = useState<SubscreenRoute>({ kind: 'main' });
+  const [todayWeight, setTodayWeight] = useState<number | null>(null);
+  const [todayWeightLoading, setTodayWeightLoading] = useState(true);
+  const [weightModalVisible, setWeightModalVisible] = useState(false);
+
+  const loadTodayWeight = useCallback(async () => {
+    if (date !== today) return;
+    setTodayWeightLoading(true);
+    try {
+      setTodayWeight(await getWeightOnDate(today));
+    } catch {
+      // Keep the current display if the measurement history cannot be loaded.
+    } finally {
+      setTodayWeightLoading(false);
+    }
+  }, [date, today]);
+
+  useEffect(() => {
+    if (date !== today) {
+      setTodayWeight(null);
+      return;
+    }
+    loadTodayWeight().catch(() => undefined);
+  }, [date, loadTodayWeight, today]);
+
+  const handleRefresh = useCallback(() => {
+    reload();
+    if (date === today) loadTodayWeight().catch(() => undefined);
+  }, [date, loadTodayWeight, reload, today]);
+
+  const handleSaveTodayWeight = useCallback(
+    async (weightKg: number) => {
+      await saveTodayWeight(weightKg);
+      updateUser(current =>
+        current
+          ? {
+              ...current,
+              profile: { ...current.profile, current_weight_kg: weightKg },
+            }
+          : current,
+      );
+      setTodayWeight(weightKg);
+      await markWeightPromptHandled(today, user?.id);
+      setWeightModalVisible(false);
+    },
+    [today, updateUser, user?.id],
+  );
 
   const navigate = useCallback(
     (next: SubscreenRoute) => {
@@ -403,7 +458,7 @@ export function DiaryScreen({
         refreshControl={
           <RefreshControl
             refreshing={loading && hasAnyDayData}
-            onRefresh={reload}
+            onRefresh={handleRefresh}
             tintColor={STITCH_COLORS.primary}
           />
         }
@@ -478,6 +533,14 @@ export function DiaryScreen({
             </Text>
           </Pressable>
         </View>
+
+        {date === today ? (
+          <TodayWeightCard
+            loading={todayWeightLoading}
+            onEdit={() => setWeightModalVisible(true)}
+            weightKg={todayWeight}
+          />
+        ) : null}
 
         {activeSegment === 'meals' ? (
           <>
@@ -802,6 +865,24 @@ export function DiaryScreen({
           </>
         )}
       </ScrollView>
+      <WeightEntryModal
+        description="Ghi lại hoặc chỉnh sửa cân nặng của riêng ngày hôm nay."
+        dismissLabel="Hủy"
+        helperText={
+          todayWeight !== null
+            ? 'Cập nhật lại cân nặng đã ghi hôm nay.'
+            : user?.profile?.current_weight_kg
+            ? `Lần gần nhất: ${formatWeightKg(
+                user.profile.current_weight_kg,
+              )} kg`
+            : 'Nhập cân nặng để bắt đầu theo dõi tiến độ.'
+        }
+        initialValue={todayWeight !== null ? String(todayWeight) : ''}
+        onRequestClose={() => setWeightModalVisible(false)}
+        onSave={handleSaveTodayWeight}
+        title="Cân nặng hôm nay"
+        visible={weightModalVisible}
+      />
     </Screen>
   );
 }

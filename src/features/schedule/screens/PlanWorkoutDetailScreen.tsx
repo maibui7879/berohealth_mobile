@@ -19,6 +19,7 @@ import type {
 import { PlanBadge } from '../components/PlanDayCards';
 import { usePlanWorkout } from '../hooks/usePlanWorkout';
 import { amount, fullDate } from '../plan-display';
+import { PlanWorkoutCheckInScreen } from './PlanWorkoutCheckInScreen';
 
 function difficultyName(value?: string | null) {
   if (value === 'EASY') return 'Nhẹ';
@@ -55,6 +56,7 @@ export function PlanWorkoutDetailScreen({
 }) {
   const data = usePlanWorkout({ plan, date, workoutIndex, onChanged });
   const [reopenConfirmation, setReopenConfirmation] = useState(false);
+  const [manualCheckIn, setManualCheckIn] = useState(false);
   const status = data.state?.status;
   const statusLabel = data.future
     ? 'Chưa đến ngày tập'
@@ -78,6 +80,24 @@ export function PlanWorkoutDetailScreen({
       // A missing video app or invalid URL should not affect workout check-in.
     }
   };
+
+  if (manualCheckIn) {
+    return (
+      <PlanWorkoutCheckInScreen
+        planId={plan.id}
+        date={date}
+        workoutIndex={workoutIndex}
+        workout={workout}
+        state={data.state ?? undefined}
+        futureDay={data.future}
+        onBack={() => setManualCheckIn(false)}
+        onChanged={() => {
+          data.reload();
+          onChanged();
+        }}
+      />
+    );
+  }
 
   return (
     <Screen edges={['top', 'bottom']}>
@@ -225,7 +245,17 @@ export function PlanWorkoutDetailScreen({
         </Card>
       </ScrollView>
 
-      <View className="border-t border-brand-border bg-brand-surface p-ui-md">
+      <View className="gap-ui-sm border-t border-brand-border bg-brand-surface p-ui-md">
+        {canComplete ? (
+          <Button
+            fullWidth
+            variant="outline"
+            disabled={data.busy}
+            onPress={() => setManualCheckIn(true)}
+          >
+            Ghi nhận thời lượng thực tế
+          </Button>
+        ) : null}
         <Button
           fullWidth
           loading={data.busy}

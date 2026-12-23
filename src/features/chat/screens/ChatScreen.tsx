@@ -3,9 +3,9 @@ import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pre
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import BotMessageSquare from 'lucide-react-native/icons/bot-message-square';
-import { aiService, nutritionService, type AiChatStreamEvent, type AiConversation, type AiMessage, type SuggestPlanResult } from '../../../core/services';
+import { aiService, nutritionService, type AiChatStreamEvent, type AiConversation, type AiMessage, type NutritionPlan, type SuggestPlanResult } from '../../../core/services';
 import { ConversationSheet } from '../components';
-import { colors } from '../../../components';
+import { AppModal, Button, colors } from '../../../components';
 
 type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; error?: boolean };
 const PLAN_PREVIEW_MARKER = '__BHP_PLAN_PREVIEW__';
@@ -232,7 +232,7 @@ function MessageBubble({
   );
 }
 
-export function ChatScreen({ onBack: _onBack, showConversations = false, onConversationsChange }: { onBack: () => void; showConversations?: boolean; onConversationsChange?: (visible: boolean) => void }) {
+export function ChatScreen({ onBack: _onBack, onPlanSaved, showConversations = false, onConversationsChange }: { onBack: () => void; onPlanSaved?: (plan: NutritionPlan) => void; showConversations?: boolean; onConversationsChange?: (visible: boolean) => void }) {
   const { top } = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [planPreviews, setPlanPreviews] = useState<Record<string, SuggestPlanResult>>({});
@@ -246,6 +246,7 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
   const [error, setError] = useState<string | null>(null);
   const [conversations, setConversations] = useState<AiConversation[]>([]);
   const [conversationsLoading, setConversationsLoading] = useState(false);
+  const [savedPlan, setSavedPlan] = useState<NutritionPlan | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const typingQueueRef = useRef<Array<{ id: string; text: string }>>([]);
@@ -304,7 +305,7 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
     setPlanStatuses(current => ({ ...current, [messageId]: 'saving' }));
     setPlanErrors(current => ({ ...current, [messageId]: '' }));
     try {
-      await nutritionService.createPlan({
+      const saved = await nutritionService.createPlan({
         date_from: dateFrom,
         date_to: dateTo,
         title: `Kế hoạch ${preview.duration_days || preview.days.length} ngày`,
@@ -312,6 +313,7 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
         items: preview.days,
       });
       setPlanStatuses(current => ({ ...current, [messageId]: 'saved' }));
+      setSavedPlan(saved.plan);
     } catch (reason) {
       setPlanStatuses(current => ({ ...current, [messageId]: 'preview' }));
       setPlanErrors(current => ({
@@ -321,7 +323,7 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
     } finally {
       savingPlansRef.current.delete(messageId);
     }
-  }, [planStatuses]);
+  }, [onPlanSaved, planStatuses]);
 
   const dismissPlanPreview = useCallback((messageId: string) => {
     setPlanStatuses(current => ({ ...current, [messageId]: 'dismissed' }));
@@ -465,6 +467,39 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
         </View>
       </View>
       <ConversationSheet visible={showConversations} items={conversations} loading={conversationsLoading} onClose={() => onConversationsChange?.(false)} onSelect={conversation => void openConversation(conversation)} onDelete={deleteConversation} onNew={startNewConversation} />
+      <AppModal
+        visible={Boolean(savedPlan)}
+        title="Đã lưu kế hoạch"
+        description="Kế hoạch đã được lưu vào tài khoản của bạn."
+        onRequestClose={() => setSavedPlan(null)}
+        footer={
+          <View className="gap-ui-sm">
+            <Button
+              variant="primary"
+              fullWidth
+              onPress={() => {
+                if (!savedPlan) return;
+                const plan = savedPlan;
+                setSavedPlan(null);
+                onPlanSaved?.(plan);
+              }}
+            >
+              Xem kế hoạch
+            </Button>
+            <Button
+              variant="outline"
+              fullWidth
+              onPress={() => setSavedPlan(null)}
+            >
+              Ở lại chat
+            </Button>
+          </View>
+        }
+      >
+        <Text className="text-ui-bodyMd text-brand-text">
+          Bạn muốn mở lịch trình từ ngày {savedPlan?.date_from ?? 'đã chọn'} không?
+        </Text>
+      </AppModal>
     </KeyboardAvoidingView>
   );
 }

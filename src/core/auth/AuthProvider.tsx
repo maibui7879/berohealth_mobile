@@ -1,6 +1,8 @@
 import {
   createContext,
-  PropsWithChildren,
+  type Dispatch,
+  type PropsWithChildren,
+  type SetStateAction,
   useCallback,
   useContext,
   useEffect,
@@ -19,6 +21,7 @@ interface AuthContextValue {
   isRestoring: boolean;
   restoreSession: (force?: boolean) => Promise<CurrentUser | null>;
   logout: () => Promise<void>;
+  updateUser: Dispatch<SetStateAction<CurrentUser | null>>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -67,6 +70,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       isRestoring,
       restoreSession,
       logout,
+      updateUser: setUser,
     }),
     [accessToken, isRestoring, logout, restoreSession, user],
   );

@@ -19,6 +19,7 @@ import {
   StandardLayout,
 } from '../layouts';
 import { BottomNavigation, type MainTab } from '../layouts/components';
+import type { NutritionPlan } from '../core/services';
 
 if (
   Platform.OS === 'android' &&
@@ -50,7 +51,13 @@ export function MainLayout({
   const [scheduleInitialDate, setScheduleInitialDate] = useState<
     string | undefined
   >(undefined);
-  const [scheduleInitialPage, setScheduleInitialPage] = useState<'main' | 'setup'>('main');
+  const [scheduleInitialPlan, setScheduleInitialPlan] =
+    useState<NutritionPlan | undefined>(undefined);
+  const [scheduleInitialMealIndex, setScheduleInitialMealIndex] = useState(0);
+  const [scheduleInitialWorkoutIndex, setScheduleInitialWorkoutIndex] = useState<number | undefined>(undefined);
+  const [scheduleInitialPage, setScheduleInitialPage] = useState<
+    'main' | 'setup' | 'meal'
+  >('main');
   const [diaryInitialTab, setDiaryInitialTab] = useState<'meals' | 'workouts'>(
     'meals',
   );
@@ -96,6 +103,16 @@ export function MainLayout({
   ) : showChat ? (
     <ChatScreen
       onBack={() => setShowChat(false)}
+      onPlanSaved={plan => {
+        setShowChat(false);
+        setShowConversations(false);
+        setScheduleInitialDate(plan.date_from);
+        setScheduleInitialPlan(plan);
+        setScheduleInitialPage('main');
+        setScheduleInitialWorkoutIndex(undefined);
+        setScheduleSubscreen(false);
+        setActiveTab('plans');
+      }}
       showConversations={showConversations}
       onConversationsChange={setShowConversations}
     />
@@ -133,7 +150,10 @@ export function MainLayout({
   ) : activeTab === 'plans' ? (
     <ScheduleScreen
       initialDate={scheduleInitialDate}
+      initialPlan={scheduleInitialPlan}
       initialPage={scheduleInitialPage}
+      initialMealIndex={scheduleInitialMealIndex}
+      initialWorkoutIndex={scheduleInitialWorkoutIndex}
       onOpenChat={actions.onChat}
       onSubscreenChange={setScheduleSubscreen}
       onEditProfile={() => {
@@ -160,6 +180,21 @@ export function MainLayout({
       onOpenScan={() => setShowScan(true)}
       onOpenAiPlan={() => {
         setScheduleInitialPage('setup');
+        setActiveTab('plans');
+      }}
+      onOpenNextMeal={date => {
+        setScheduleInitialDate(date);
+        setScheduleInitialPlan(undefined);
+        setScheduleInitialMealIndex(0);
+        setScheduleInitialWorkoutIndex(undefined);
+        setScheduleInitialPage('meal');
+        setActiveTab('plans');
+      }}
+      onOpenNextWorkout={date => {
+        setScheduleInitialDate(date);
+        setScheduleInitialPlan(undefined);
+        setScheduleInitialWorkoutIndex(0);
+        setScheduleInitialPage('main');
         setActiveTab('plans');
       }}
       onOpenWorkout={() => {
@@ -193,6 +228,9 @@ export function MainLayout({
     setDiarySubscreen(false);
     if (tab !== 'plans') {
       setScheduleInitialDate(undefined);
+      setScheduleInitialPlan(undefined);
+      setScheduleInitialWorkoutIndex(undefined);
+      setScheduleInitialMealIndex(0);
       setScheduleInitialPage('main');
     }
     if (tab === 'diary') {
