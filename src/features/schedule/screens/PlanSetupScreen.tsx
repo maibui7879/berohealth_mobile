@@ -362,7 +362,6 @@ export function PlanSetupScreen({
                 [
                   ['week', '7 ngày'],
                   ['month', 'Một tháng'],
-                  ['custom', 'Tùy chỉnh'],
                 ] as const
               ).map(([key, label]) => (
                 <Button

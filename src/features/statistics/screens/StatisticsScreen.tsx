@@ -76,12 +76,14 @@ export function StatisticsScreen({
   const [measurements, setMeasurements] = useState<WellnessMeasurement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [kcalChartViewportWidth, setKcalChartViewportWidth] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     const startDate = getRangeStart(range);
     const endDate = isoDate(new Date());
+    const measurementStartDate = getRangeStart(30);
     try {
       const [result, measurementResult] = await Promise.all([
         wellnessService.getStats({
@@ -89,7 +91,7 @@ export function StatisticsScreen({
           end_date: endDate,
         }),
         wellnessService
-          .getMeasurements({ start_date: startDate, end_date: endDate })
+          .getMeasurements({ start_date: measurementStartDate, end_date: endDate })
           .catch(() => [] as WellnessMeasurement[]),
       ]);
       setStats(result);
@@ -111,16 +113,22 @@ export function StatisticsScreen({
     const source = Array.isArray(stats?.days) ? stats.days : [];
     return source.slice(-range);
   }, [range, stats?.days]);
-  const weightSeries = useMemo(
+  const allWeightSeries = useMemo(
     () => buildWeightSeries(measurements),
     [measurements],
   );
+  const weightSeries = useMemo(() => {
+    const visibleFrom = getRangeStart(range);
+    return allWeightSeries.filter(point => point.date >= visibleFrom);
+  }, [allWeightSeries, range]);
   const maxKcal = Math.max(
     1,
     ...days.map(day =>
       Math.max(numberOrZero(day.kcal_in), numberOrZero(day.kcal_out)),
     ),
   );
+  const kcalAxisStep = Math.max(100, Math.ceil(maxKcal / 3 / 100) * 100);
+  const kcalAxisMax = kcalAxisStep * 3;
   const avgIn = days.length
     ? Math.round(
         days.reduce((sum, day) => sum + numberOrZero(day.kcal_in), 0) /
@@ -200,9 +208,6 @@ export function StatisticsScreen({
             </Text>
           </Pressable>
         ))}
-        <View style={styles.rangeTab}>
-          <Text style={styles.rangeText}>Khoảng ngày</Text>
-        </View>
       </View>
 
       {loading ? (
@@ -245,39 +250,45 @@ export function StatisticsScreen({
                 <Text style={styles.legendOut}>● Tập</Text>
               </View>
             </View>
-            <View style={styles.chart}>
-              {days.map(day => (
-                <View key={day.date} style={styles.dayColumn}>
-                  <View style={styles.bars}>
-                    <View
-                      style={[
-                        styles.bar,
-                        styles.barIn,
-                        {
-                          height: Math.max(
-                            4,
-                            (104 * numberOrZero(day.kcal_in)) / maxKcal,
-                          ),
-                        },
-                      ]}
-                    />
-                    <View
-                      style={[
-                        styles.bar,
-                        styles.barOut,
-                        {
-                          height: Math.max(
-                            4,
-                            (104 * numberOrZero(day.kcal_out)) / maxKcal,
-                          ),
-                        },
-                      ]}
-                    />
+            <View style={styles.kcalChartRow}>
+              <View style={styles.kcalYAxis}>
+                <Text style={styles.kcalAxisUnit}>kcal</Text>
+                {[kcalAxisMax, kcalAxisStep * 2, kcalAxisStep, 0].map((tick, index) => (
+                  <Text key={tick} style={[styles.kcalAxisLabel, { top: [18, 54, 90, 126][index] }]}>{tick.toLocaleString('vi-VN')}</Text>
+                ))}
+              </View>
+              <View style={styles.kcalChartViewport} onLayout={event => setKcalChartViewportWidth(event.nativeEvent.layout.width)}>
+                <ScrollView horizontal showsHorizontalScrollIndicator={range === 30}>
+                  <View style={[styles.chart, { width: range === 30 ? Math.max(kcalChartViewportWidth, days.length * 22) : kcalChartViewportWidth || 300 }]}>
+                    {days.map((day, index) => {
+                      const showDay = range === 7 || index === 0 || index === days.length - 1 || index % 5 === 0;
+                      return (
+                        <View key={day.date} style={[styles.dayColumn, range === 30 && styles.dayColumnWide]}>
+                          <View style={styles.bars}>
+                            <View
+                              style={[
+                                styles.bar,
+                                styles.barIn,
+                                { height: numberOrZero(day.kcal_in) > 0 ? Math.max(2, (104 * numberOrZero(day.kcal_in)) / kcalAxisMax) : 0 },
+                              ]}
+                            />
+                            <View
+                              style={[
+                                styles.bar,
+                                styles.barOut,
+                                { height: numberOrZero(day.kcal_out) > 0 ? Math.max(2, (104 * numberOrZero(day.kcal_out)) / kcalAxisMax) : 0 },
+                              ]}
+                            />
+                          </View>
+                          <Text style={styles.dayLabel}>{showDay ? formatDay(day.date) : ''}</Text>
+                        </View>
+                      );
+                    })}
                   </View>
-                  <Text style={styles.dayLabel}>{formatDay(day.date)}</Text>
-                </View>
-              ))}
+                </ScrollView>
+              </View>
             </View>
+            {range === 30 ? <Text style={styles.chartHint}>Vuốt ngang biểu đồ để xem đủ 30 ngày</Text> : null}
             <View style={styles.selectedDay}>
               <View style={styles.flex}>
                 <Text style={styles.smallStrong}>
@@ -361,7 +372,7 @@ export function StatisticsScreen({
                   </Text>
                 ) : null}
               </View>
-              <WeightChart points={weightSeries} range={range} />
+              <WeightChart points={weightSeries} scalePoints={allWeightSeries} range={range} />
             </View>
             <Text style={styles.muted}>
               Biểu đồ chỉ hiển thị các mốc cân nặng bạn đã ghi.
@@ -375,9 +386,11 @@ export function StatisticsScreen({
 
 function WeightChart({
   points,
+  scalePoints,
   range,
 }: {
   points: WeightPoint[];
+  scalePoints: WeightPoint[];
   range: Range;
 }) {
   const [measuredWidth, setMeasuredWidth] = useState(0);
@@ -401,7 +414,7 @@ function WeightChart({
   const paddingBottom = 18;
   const innerWidth = Math.max(1, chartWidth - paddingLeft - paddingRight);
   const innerHeight = chartHeight - paddingTop - paddingBottom;
-  const values = points.map(point => point.weightKg);
+  const values = (scalePoints.length ? scalePoints : points).map(point => point.weightKg);
   const minWeight = Math.min(...values);
   const maxWeight = Math.max(...values);
   const padding = Math.max(0.5, (maxWeight - minWeight) * 0.15);
@@ -498,7 +511,7 @@ function WeightChart({
           ))}
         </View>
       </View>
-      <View style={styles.xAxis}>
+      <View style={[styles.xAxis, points.length === 1 && styles.xAxisSinglePoint]}>
         <Text style={styles.axisLabel}>
           {formatShortDate(points[0].date)}
         </Text>
@@ -583,6 +596,11 @@ const styles = StyleSheet.create({
   legend: { flexDirection: 'row', gap: spacing.sm },
   legendIn: { ...typography.labelSm, color: colors.primary },
   legendOut: { ...typography.labelSm, color: '#4E77B8' },
+  kcalChartRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
+  kcalYAxis: { width: 42, height: 144, position: 'relative', alignItems: 'flex-end' },
+  kcalAxisUnit: { ...typography.labelSm, color: colors.mutedText, position: 'absolute', top: 0, right: 0 },
+  kcalAxisLabel: { ...typography.labelSm, color: colors.mutedText, position: 'absolute', right: 0 },
+  chartHint: { ...typography.bodySm, color: colors.mutedText },
   chart: {
     height: 144,
     flexDirection: 'row',
@@ -591,6 +609,8 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
+    borderLeftWidth: 1,
+    borderLeftColor: colors.border,
     paddingTop: spacing.sm,
   },
   dayColumn: {
@@ -600,6 +620,8 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: spacing.xs,
   },
+  dayColumnWide: { flex: 0, width: 22 },
+  kcalChartViewport: { flex: 1 },
   bars: {
     height: 108,
     flexDirection: 'row',
@@ -683,5 +705,6 @@ const styles = StyleSheet.create({
     paddingRight: 12,
     marginTop: -6,
   },
+  xAxisSinglePoint: { justifyContent: 'center' },
   axisLabel: { ...typography.labelSm, color: colors.mutedText },
 });

@@ -127,6 +127,8 @@ export function MainLayout({
   ) : activeTab === 'profile' ? (
     <ProfileScreen
       onLogout={onLogout}
+      onChangePassword={() => setShowChangePassword(true)}
+      onOpenStats={() => setShowStatistics(true)}
       onOpenSettings={() => setShowSettings(true)}
     />
   ) : activeTab === 'diary' ? (

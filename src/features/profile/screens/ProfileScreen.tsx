@@ -16,15 +16,12 @@ import {
   HeartPulse,
   LogOut,
   Settings,
-  Target,
-  Clock3,
   ThumbsDown,
   ThumbsUp,
   UserRound,
 } from 'lucide-react-native';
 import {
   Alert,
-  AppModal,
   Button,
   Card,
   ConfirmDialog,
@@ -36,6 +33,7 @@ import {
   type CurrentUser,
   type FoodPreferenceInput,
   type UserFoodPreference,
+  type BmrFormula,
 } from '../../../core/services';
 import { useAuth } from '../../../core/auth';
 import { API_BASE_URL } from '../../../core/config';
@@ -44,6 +42,7 @@ import type { LocalProfile } from '../services/local-profile.service';
 import { EditProfileModal, type ProfileEditSection } from '../components/EditProfileModal';
 import { FoodPreferenceModal } from '../components/FoodPreferenceModal';
 import { ProfileInfoGrid } from '../components/ProfileInfoGrid';
+import { MetricInfoModal } from '../components/MetricInfoModal';
 
 const localProfileFrom = (user: CurrentUser | null): LocalProfile => ({
   full_name: user?.profile?.full_name ?? '',
@@ -132,23 +131,26 @@ function PreferenceSummary({ label, items, preference }: { label: string; items:
 }
 
 function MetricCard({ label, value, unit, note, onInfo }: { label: string; value: string; unit: string; note: string; onInfo: () => void }) {
-  return <View className="flex-1 rounded-xl bg-[#F7F8F6] p-3">
-    <View className="flex-row items-center justify-between"><Text className="text-xs text-[#718096]">{label}</Text><Pressable accessibilityLabel={`Giải thích ${label}`} accessibilityRole="button" hitSlop={8} onPress={onInfo} className="h-6 w-6 items-center justify-center"><Text className="text-[11px] text-[#84928A]">ⓘ</Text></Pressable></View>
-    <Text className="mt-1 text-2xl font-bold text-[#1F5F47]">{value}</Text>
-    <Text className="text-[11px] text-[#718096]">{unit}</Text>
-    <Text className="mt-1 text-[10px] text-[#84928A]">{note}</Text>
+  return <View className="min-h-16 flex-row items-center gap-3 py-2">
+    <View className="flex-1 gap-0.5"><Text className="text-sm font-semibold text-[#24312B]">{label}</Text><Text className="text-xs text-[#667085]">{note}</Text></View>
+    <View className="items-end"><Text className="text-lg font-bold text-[#226B4D]">{value}</Text><Text className="text-[11px] text-[#667085]">{unit}</Text></View>
+    <Pressable accessibilityLabel={`Giải thích ${label}`} accessibilityRole="button" hitSlop={8} onPress={onInfo} className="h-11 w-11 items-center justify-center rounded-full bg-[#F1F3F0]"><Text className="text-base font-semibold text-[#226B4D]">i</Text></Pressable>
   </View>;
 }
 
-function TargetMetric({ icon: Icon, label, value, unit }: { icon: typeof Target; label: string; value: string; unit: string }) {
+function TargetMetric({ icon: Icon, label, value, unit }: { icon: typeof Activity; label: string; value: string; unit: string }) {
   return <View className="flex-1 rounded-xl bg-[#F1F3F0] p-3"><View className="flex-row items-center gap-2"><Icon size={15} color={colors.primary} strokeWidth={1.8} /><Text className="text-xs text-[#718096]">{label}</Text></View><Text className="mt-1 text-base font-semibold text-[#226B4D]">{value}</Text><Text className="text-[11px] text-[#718096]">{unit}</Text></View>;
 }
 
 export function ProfileScreen({
   onOpenSettings,
+  onOpenStats,
+  onChangePassword,
   onLogout,
 }: {
   onOpenSettings: () => void;
+  onOpenStats: () => void;
+  onChangePassword: () => void;
   onLogout: () => void;
 }) {
   const { user: authUser, restoreSession } = useAuth();
@@ -161,6 +163,7 @@ export function ProfileScreen({
   const [editSection, setEditSection] = useState<ProfileEditSection | null>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [metricInfo, setMetricInfo] = useState<'BMI' | 'BMR' | 'TDEE' | null>(null);
+  const [savingFormula, setSavingFormula] = useState<BmrFormula | null>(null);
   const [foodPreferenceOpen, setFoodPreferenceOpen] = useState(false);
   const [foodPreferences, setFoodPreferences] = useState<UserFoodPreference[]>(
     authUser?.food_preferences ?? [],
@@ -409,6 +412,24 @@ export function ProfileScreen({
     }
   };
 
+  const selectBmrFormula = async (formula: BmrFormula) => {
+    if (formula === (profile?.bmr_formula ?? 'MIFFLIN_ST_JEOR') || savingFormula) return;
+    setSavingFormula(formula);
+    setError(null);
+    try {
+      await usersService.updateProfile({ bmr_formula: formula });
+      const refreshedUser = await restoreSession(true);
+      if (refreshedUser) {
+        setUser(refreshedUser);
+        setLocalProfile(localProfileFrom(refreshedUser));
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : t('Không thể cập nhật công thức BMR.'));
+    } finally {
+      setSavingFormula(null);
+    }
+  };
+
   const updateDraft = <K extends keyof LocalProfile>(
     key: K,
     value: LocalProfile[K],
@@ -560,14 +581,14 @@ export function ProfileScreen({
           {profileCompletion < 100 ? <Button fullWidth onPress={() => startEditing(profileProgress.firstIncompleteSection)} variant="outline">{t('Hoàn thiện hồ sơ')}</Button> : null}
         </Card>
 
-        <Card className="gap-3 bg-white p-4">
+        <Card className="gap-2 bg-white p-4">
           <View className="flex-row items-center gap-2"><Activity size={18} color={colors.primary} strokeWidth={1.9} /><Text className="text-base font-semibold text-[#24312B]">{t('Chỉ số & mục tiêu ngày')}</Text></View>
-          <View className="flex-row gap-2">
-            <MetricCard label="BMI" value={profile?.bmi == null ? '—' : String(profile.bmi)} unit={profile?.bmi == null ? t('Chưa đủ dữ liệu') : t('Chỉ số cơ thể')} note={profile?.bmi == null ? t('Cần chiều cao và cân nặng') : t('Tham khảo')} onInfo={() => setMetricInfo('BMI')} />
-            <MetricCard label="BMR" value={profile?.bmr == null ? '—' : Math.round(profile.bmr).toLocaleString('vi-VN')} unit={t('kcal/ngày')} note={t('Năng lượng cơ bản')} onInfo={() => setMetricInfo('BMR')} />
-            <MetricCard label="TDEE" value={profile?.tdee == null ? '—' : Math.round(profile.tdee).toLocaleString('vi-VN')} unit={t('kcal/ngày')} note={t('Nhu cầu ước tính')} onInfo={() => setMetricInfo('TDEE')} />
+          <View className="divide-y divide-[#E4E6E2]">
+            <MetricCard label="BMI" value={profile?.bmi == null ? '—' : String(profile.bmi)} unit={profile?.bmi == null ? t('Chưa đủ dữ liệu') : t('tham khảo')} note={profile?.bmi == null ? t('Cần chiều cao và cân nặng') : t('Chỉ số khối cơ thể')} onInfo={() => setMetricInfo('BMI')} />
+            <MetricCard label="BMR" value={profile?.bmr == null ? '—' : Math.round(profile.bmr).toLocaleString('vi-VN')} unit={t('kcal/ngày')} note={t('Năng lượng khi nghỉ ngơi')} onInfo={() => setMetricInfo('BMR')} />
+            <MetricCard label="TDEE" value={profile?.tdee == null ? '—' : Math.round(profile.tdee).toLocaleString('vi-VN')} unit={t('kcal/ngày')} note={t('Năng lượng theo mức vận động')} onInfo={() => setMetricInfo('TDEE')} />
           </View>
-          <View className="flex-row gap-2"><TargetMetric icon={Target} label={t('Mục tiêu calo')} value={profile?.daily_kcal_target == null ? '—' : Math.round(profile.daily_kcal_target).toLocaleString('vi-VN')} unit="kcal/ngày" /><TargetMetric icon={Clock3} label={t('Mục tiêu nước')} value={profile?.daily_water_target == null ? '—' : Math.round(profile.daily_water_target).toLocaleString('vi-VN')} unit="ml/ngày" /></View>
+          <View className="flex-row gap-2"><TargetMetric icon={Activity} label={t('Mục tiêu calo')} value={profile?.daily_kcal_target == null ? '—' : Math.round(profile.daily_kcal_target).toLocaleString('vi-VN')} unit="kcal/ngày" /><TargetMetric icon={Activity} label={t('Mục tiêu nước')} value={profile?.daily_water_target == null ? '—' : Math.round(profile.daily_water_target).toLocaleString('vi-VN')} unit="ml/ngày" /></View>
         </Card>
 
         <SectionHeading icon={UserRound} title={t('Thông tin cá nhân')} editLabel={t('Chỉnh sửa thông tin cá nhân')} onEdit={!loading ? () => startEditing('personal') : undefined} />
@@ -637,6 +658,18 @@ export function ProfileScreen({
           <ChevronRight size={20} color={colors.mutedText} />
         </Pressable>
 
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Thống kê sức khỏe')} onPress={onOpenStats} className="min-h-[72px] flex-row items-center gap-3 rounded-[18px] border-ui-hairline border-brand-borderSubtle bg-white px-4 py-3 active:opacity-75">
+          <View className="h-11 w-11 items-center justify-center rounded-full bg-[#F1F3F0]"><BarChart3 size={21} color={colors.primary} /></View>
+          <View className="flex-1 gap-0.5"><Text className="text-[15px] font-semibold text-[#24312B]">{t('Thống kê sức khỏe')}</Text><Text className="text-xs text-[#667085]">{t('Xem xu hướng 7 ngày, 30 ngày và BMI')}</Text></View>
+          <ChevronRight size={19} color={colors.primary} />
+        </Pressable>
+
+        <Pressable accessibilityRole="button" onPress={onChangePassword} className="min-h-14 flex-row items-center gap-3 rounded-[14px] border-ui-hairline border-brand-borderSubtle bg-white px-4 active:opacity-75">
+          <View className="h-9 w-9 items-center justify-center rounded-full bg-[#F1F3F0]"><Settings size={18} color={colors.primary} /></View>
+          <View className="flex-1"><Text className="text-[15px] font-semibold text-[#24312B]">{t('Đổi mật khẩu')}</Text><Text className="text-xs text-[#667085]">{t('Cập nhật mật khẩu đăng nhập')}</Text></View>
+          <ChevronRight size={19} color={colors.mutedText} />
+        </Pressable>
+
         <Button
           accessibilityLabel={t('Đăng xuất')}
           fullWidth
@@ -694,46 +727,13 @@ export function ProfileScreen({
         visible={logoutOpen}
       />
 
-      <AppModal
-        onRequestClose={() => setMetricInfo(null)}
-        title={metricInfo ? `Chỉ số ${metricInfo}` : 'Giải thích chỉ số'}
-        visible={metricInfo !== null}
-        description={metricInfo === 'BMI'
-          ? t('BMI là chỉ số ước tính mối tương quan giữa cân nặng và chiều cao. Công thức: cân nặng (kg) chia cho chiều cao (m) bình phương. Đây chỉ là chỉ số tham khảo, không thay thế đánh giá y khoa.')
-          : metricInfo === 'BMR'
-            ? t('BMR là năng lượng cơ thể cần khi nghỉ ngơi để duy trì các chức năng cơ bản như hô hấp và tuần hoàn. Chỉ số được ước tính từ tuổi, giới tính, chiều cao và cân nặng.')
-            : t('TDEE là tổng năng lượng cơ thể ước tính tiêu hao trong một ngày, được tính từ BMR và mức độ vận động. Mục tiêu calo được điều chỉnh dựa trên mục tiêu của bạn.')}
-        >
-        <View className="gap-3">
-          <View className="items-center rounded-ui-lg border border-[#D7E8DE] bg-[#EAF4EE] px-4 py-4">
-            <Text className="text-ui-labelMd text-brand-mutedText">Giá trị hiện tại</Text>
-            <Text className="mt-1 text-4xl font-bold text-[#1F5F47]">
-              {metricInfo === 'BMI'
-                ? profile?.bmi == null ? '—' : String(profile.bmi)
-                : metricInfo === 'BMR'
-                  ? profile?.bmr == null ? '—' : `${Math.round(profile.bmr).toLocaleString('vi-VN')} kcal`
-                  : profile?.tdee == null ? '—' : `${Math.round(profile.tdee).toLocaleString('vi-VN')} kcal`}
-            </Text>
-          </View>
-
-          <View className="gap-1 rounded-ui-lg border border-brand-border bg-brand-surface px-4 py-3">
-            <Text className="text-ui-titleMd text-brand-text">Chỉ số này có nghĩa là gì?</Text>
-            <Text className="text-ui-bodyMd leading-5 text-brand-mutedText">
-              {metricInfo === 'BMI'
-                ? 'BMI so sánh cân nặng với chiều cao. Công thức: cân nặng (kg) chia cho chiều cao (m) bình phương.'
-                : metricInfo === 'BMR'
-                  ? 'BMR là năng lượng cơ thể cần khi nghỉ ngơi để duy trì các chức năng cơ bản.'
-                  : 'TDEE là tổng năng lượng cơ thể ước tính tiêu hao mỗi ngày, dựa trên BMR và mức vận động.'}
-            </Text>
-          </View>
-
-          <View className="rounded-ui-lg bg-[#FFF8E8] px-4 py-3">
-            <Text className="text-ui-bodySm leading-5 text-[#7A5B18]">
-              Lưu ý: không dùng chỉ số này để tự chẩn đoán hoặc thay thế tư vấn chuyên môn.
-            </Text>
-          </View>
-        </View>
-      </AppModal>
+      <MetricInfoModal
+        metric={metricInfo}
+        onClose={() => setMetricInfo(null)}
+        onSelectFormula={selectBmrFormula}
+        profile={profile}
+        savingFormula={savingFormula}
+      />
     </View>
   );
 }
