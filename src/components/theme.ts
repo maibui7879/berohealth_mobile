@@ -4,11 +4,15 @@ export const colors = {
   primary: '#226B4D',
   primaryPressed: '#18573D',
   primaryTint: '#F1F3F0',
+  macroProtein: '#8ed9da',
+  macroCarbs: '#1d744e',
+  macroFat: '#afd43e',
   text: '#24312B',
   mutedText: '#667085',
   surface: '#FFFFFF',
   background: '#FAFAF8',
   border: '#E4E6E2',
+  borderSubtle: '#F0F1EF',
   track: '#E3E7E2',
   danger: '#B42318',
   dangerTint: '#FDECEC',
@@ -123,7 +127,7 @@ export const layout = {
 } as const;
 
 // The design specifies outlined cards, but no numeric shadow for floating UI.
-export const borders = { thin: 1 } as const;
+export const borders = { hairline: 0.5, thin: 1 } as const;
 
 export const surfaces = {
   card: {

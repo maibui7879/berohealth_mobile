@@ -266,8 +266,8 @@ export function HomeScreen({ onOpenDiary, onOpenFoodSearch, onOpenSchedule, onOp
 }
 
 function MacroChart({ protein, carbs, fat, targetProtein, targetCarbs, targetFat }: { protein: number; carbs: number; fat: number; targetProtein?: number; targetCarbs?: number; targetFat?: number }) {
-  const actual = [{ label: 'Đạm', value: protein, color: '#226B4D' }, { label: 'Tinh bột', value: carbs, color: '#D68B32' }, { label: 'Chất béo', value: fat, color: '#6B78B8' }];
-  const target = [{ label: 'Đạm', value: targetProtein ?? 0, color: '#226B4D' }, { label: 'Tinh bột', value: targetCarbs ?? 0, color: '#D68B32' }, { label: 'Chất béo', value: targetFat ?? 0, color: '#6B78B8' }];
+  const actual = [{ label: 'Đạm', value: protein, color: colors.macroProtein }, { label: 'Tinh bột', value: carbs, color: colors.macroCarbs }, { label: 'Chất béo', value: fat, color: colors.macroFat }];
+  const target = [{ label: 'Đạm', value: targetProtein ?? 0, color: colors.macroProtein }, { label: 'Tinh bột', value: targetCarbs ?? 0, color: colors.macroCarbs }, { label: 'Chất béo', value: targetFat ?? 0, color: colors.macroFat }];
   const useTarget = actual.every(item => item.value <= 0) && target.some(item => item.value > 0);
   const entries = useTarget ? target : actual;
   const total = entries.reduce((sum, item) => sum + item.value, 0);

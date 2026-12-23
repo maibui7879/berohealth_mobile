@@ -8,7 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ChevronRight, KeyRound } from 'lucide-react-native';
+import { ChevronRight, Settings } from 'lucide-react-native';
 import {
   Alert,
   Button,
@@ -408,7 +408,7 @@ export function SettingsScreen({ onOpenChangePassword }: { onOpenChangePassword?
             ))}
           </View>
         </Card>
-        {onOpenChangePassword ? <Pressable accessibilityRole="button" onPress={onOpenChangePassword} className="min-h-14 flex-row items-center gap-3 rounded-[14px] bg-white px-4 active:opacity-75"><View className="h-9 w-9 items-center justify-center rounded-full bg-[#F2F3F0]"><KeyRound size={18} color={colors.primary} /></View><View className="flex-1"><Text className="text-[15px] font-semibold text-[#24312B]">{t('Đổi mật khẩu')}</Text><Text className="text-xs text-[#718096]">{t('Cập nhật mật khẩu đăng nhập')}</Text></View><ChevronRight size={19} color={colors.mutedText} /></Pressable> : null}
+        {onOpenChangePassword ? <Pressable accessibilityRole="button" onPress={onOpenChangePassword} className="min-h-14 flex-row items-center gap-3 rounded-[14px] bg-white px-4 active:opacity-75"><View className="h-9 w-9 items-center justify-center rounded-full bg-[#F2F3F0]"><Settings size={18} color={colors.primary} /></View><View className="flex-1"><Text className="text-[15px] font-semibold text-[#24312B]">{t('Đổi mật khẩu')}</Text><Text className="text-xs text-[#718096]">{t('Cập nhật mật khẩu đăng nhập')}</Text></View><ChevronRight size={19} color={colors.mutedText} /></Pressable> : null}
       </ScrollView>
     </View>
   );
