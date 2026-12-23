@@ -91,10 +91,12 @@ android {
     }
     signingConfigs {
         debug {
-            storeFile file('berohealth-new-debug.keystore')
-            storePassword 'changeit'
-            keyAlias 'berohealthdebug'
-            keyPassword 'changeit'
+            // Use the standard debug keystore included with the Android app.
+            // Do not depend on a private project-specific keystore on another machine.
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
         }
     }
     buildTypes {
