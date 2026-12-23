@@ -61,6 +61,19 @@ export interface DailyWellnessStat {
   has_log?: boolean;
 }
 
+export interface WellnessMeasurement {
+  id?: string;
+  recorded_at?: string;
+  measured_date?: string;
+  weight_kg?: number | string | null;
+  height_cm?: number | string | null;
+  bmi?: number | string | null;
+  bmr?: number | string | null;
+  tdee?: number | string | null;
+  kcal_target?: number | string | null;
+  water_target?: number | string | null;
+}
+
 export interface WellnessStats {
   from: string;
   to: string;
@@ -79,7 +92,7 @@ export const wellnessService = {
     if (query?.start_date) params.set('from', query.start_date);
     if (query?.end_date) params.set('to', query.end_date);
     const suffix = params.toString();
-    return api.get<Record<string, unknown>[]>(`/wellness/measurements${suffix ? `?${suffix}` : ''}`);
+    return api.get<WellnessMeasurement[]>(`/wellness/measurements${suffix ? `?${suffix}` : ''}`);
   },
   getStats: (query?: { start_date?: string; end_date?: string }) => {
     const params = new URLSearchParams();

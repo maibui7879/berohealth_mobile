@@ -1,21 +1,33 @@
-import { BarChart3, BookOpen, CalendarDays, Camera, ChevronRight, CircleCheck, HeartPulse, Info, X } from 'lucide-react-native';
+import { Activity, Apple, BarChart3, Bike, BookOpen, CalendarDays, Camera, ChevronRight, CircleCheck, Dumbbell, Flame, Footprints, HeartPulse, Info, Library, PersonStanding, Plus, Utensils, Waves, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle as SvgCircle } from 'react-native-svg';
 import { colors, radii, spacing, typography } from '../../../components';
+import { useAuth } from '../../../core/auth';
 import { nutritionService, type DailyDashboard, type DiaryMeal, type MacroTargets, type PlanAdherenceResponse } from '../../../core/services/nutrition.service';
+import { formatWeightKg, hasHandledWeightPrompt, markWeightPromptHandled, saveTodayWeight } from '../../../core/services/weight.service';
 import { wellnessService, type WaterLog } from '../../../core/services/wellness.service';
 import { workoutService, type Workout } from '../../../core/services/workout.service';
+import { WeightEntryModal } from '../../weight/components/WeightEntryModal';
 
-type HomeScreenProps = { onOpenDiary: () => void; onOpenFoodSearch: () => void; onOpenSchedule: () => void; onOpenScan: () => void; onOpenAiPlan: () => void; onOpenWorkout: () => void; onOpenWorkoutLibrary: () => void; onOpenStats: () => void; userName?: string | null };
+type HomeScreenProps = { onOpenDiary: () => void; onOpenFoodSearch: () => void; onOpenSchedule: () => void; onOpenScan: () => void; onOpenAiPlan: () => void; onOpenWorkout: () => void; onOpenWorkoutLibrary: () => void; onOpenStats: () => void; onOpenNextMeal: (date: string) => void; onOpenNextWorkout: (date: string) => void; userName?: string | null };
 
 function dateKey(value = new Date()) { return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`; }
 function dateLabel(value: string) { const date = new Date(`${value}T00:00:00`); return `${date.getDate()}/${date.getMonth() + 1}`; }
-function mealLabel(type?: string | null) { return ({ BREAKFAST: 'Bữa sáng', LUNCH: 'Bữa trưa', DINNER: 'Bữa tối', SNACK: 'Bữa phụ' })[type ?? ''] ?? 'Bữa ăn'; }
+function mealLabel(type?: string | null) { return ({ BREAKFAST: 'Bữa sáng', LUNCH: 'Bữa trưa', DINNER: 'Bữa tối', SNACK: 'Bữa phụ', PRE_WORKOUT: 'Trước tập', POST_WORKOUT: 'Sau tập' })[type ?? ''] ?? 'Bữa ăn'; }
+const mealIconMap = { BREAKFAST: Apple, LUNCH: Utensils, DINNER: Utensils, SNACK: Apple, PRE_WORKOUT: Flame, POST_WORKOUT: Flame } as const;
+function mealIcon(type?: string | null) { return mealIconMap[type as keyof typeof mealIconMap] ?? Utensils; }
+const activityLabels: Record<string, string> = { RUNNING: 'Chạy bộ', CYCLING: 'Đạp xe', WEIGHT_LIFTING: 'Tập tạ', WEIGHT_TRAINING: 'Tập tạ', YOGA: 'Yoga', SWIMMING: 'Bơi lội', CARDIO: 'Cardio', WALKING: 'Đi bộ', HIIT: 'HIIT', STRETCHING: 'Giãn cơ' };
+function activityLabel(type?: string | null) { const key = (type ?? '').toUpperCase(); return activityLabels[key] ?? (type ? type.replace(/_/g, ' ').toLowerCase().replace(/^./, char => char.toUpperCase()) : 'Buổi tập'); }
+const activityIconMap: Record<string, typeof Activity> = { RUNNING: Footprints, CYCLING: Bike, WEIGHT_LIFTING: Dumbbell, WEIGHT_TRAINING: Dumbbell, YOGA: PersonStanding, SWIMMING: Waves, WALKING: Footprints, HIIT: Flame };
+function activityIcon(type?: string | null) { return activityIconMap[(type ?? '').toUpperCase()] ?? HeartPulse; }
+function workoutTitle(workout: Workout) { return workout.name?.trim() || workout.template?.name_vi?.trim() || workout.activity?.trim() || activityLabel(workout.activity_type); }
 function waterTotal(entries: WaterLog[]) { return entries.reduce((sum, entry) => sum + Number(entry.effective_ml ?? entry.volume_ml ?? 0), 0); }
 
-export function HomeScreen({ onOpenDiary, onOpenFoodSearch, onOpenSchedule, onOpenScan, onOpenAiPlan, onOpenWorkout, onOpenWorkoutLibrary, onOpenStats, userName }: HomeScreenProps) {
-  const [date] = useState(dateKey());
+export function HomeScreen({ onOpenDiary, onOpenFoodSearch, onOpenSchedule, onOpenScan, onOpenAiPlan, onOpenWorkout, onOpenWorkoutLibrary, onOpenStats, onOpenNextMeal, onOpenNextWorkout, userName }: HomeScreenProps) {
+  const { user, updateUser } = useAuth();
+  const [date, setDate] = useState(dateKey());
+  const [weightPromptVisible, setWeightPromptVisible] = useState(false);
   const [dashboard, setDashboard] = useState<DailyDashboard | null>(null);
   const [targets, setTargets] = useState<MacroTargets | null>(null);
   const [adherence, setAdherence] = useState<PlanAdherenceResponse | null>(null);
@@ -56,6 +68,45 @@ export function HomeScreen({ onOpenDiary, onOpenFoodSearch, onOpenSchedule, onOp
     }
   }, [date]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    const syncDate = () => {
+      const current = dateKey();
+      setDate(previous => (previous === current ? previous : current));
+    };
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') syncDate();
+    });
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => {
+    let active = true;
+    hasHandledWeightPrompt(date, user?.id)
+      .then(handled => {
+        if (active && !handled) setWeightPromptVisible(true);
+      })
+      .catch(() => {
+        if (active) setWeightPromptVisible(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [date, user?.id]);
+
+  const dismissWeightPrompt = useCallback(() => {
+    setWeightPromptVisible(false);
+    markWeightPromptHandled(date, user?.id).catch(() => undefined);
+  }, [date, user?.id]);
+
+  const handleSaveTodayWeight = useCallback(async (weightKg: number) => {
+    await saveTodayWeight(weightKg);
+    updateUser(current =>
+      current
+        ? { ...current, profile: { ...current.profile, current_weight_kg: weightKg } }
+        : current,
+    );
+    await markWeightPromptHandled(date, user?.id);
+    setWeightPromptVisible(false);
+  }, [date, updateUser, user?.id]);
 
   const kcalTarget = targets?.daily_kcal_target ?? adherence?.planned.kcal ?? 1850;
   const kcalEaten = Math.round(dashboard?.total_kcal ?? adherence?.actual.kcal ?? meals.reduce((sum, meal) => sum + Number(meal.meal_kcal ?? 0), 0));
@@ -116,7 +167,11 @@ export function HomeScreen({ onOpenDiary, onOpenFoodSearch, onOpenSchedule, onOp
     }
   }, [date, water, waterAdding, waterTarget]);
 
-  return <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.primary} />}>
+  const previousWeight = user?.profile?.current_weight_kg ?? null;
+
+  return (
+    <>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={loading} onRefresh={load} tintColor={colors.primary} />}>
     <View style={styles.greetingBlock}><View style={styles.dateRow} accessibilityRole="text"><CalendarDays size={15} color={colors.primary} /><Text style={styles.dateText}>{dayTitle} · {dateLabel(date)}</Text></View><Text style={styles.greetingTitle}>{dailyMessage.greeting}, <Text style={styles.greetingName}>{firstName}</Text></Text><Text style={styles.greetingSuggestion}>{dailyMessage.suggestion}</Text></View>
     <View style={styles.featuredActions}>
       <Pressable accessibilityRole="button" accessibilityLabel="Quét món ăn bằng ảnh" onPress={onOpenScan} style={styles.featurePressable}>
@@ -133,12 +188,81 @@ export function HomeScreen({ onOpenDiary, onOpenFoodSearch, onOpenSchedule, onOp
     <View style={styles.waterCard}><View style={styles.cardHeader}><View style={styles.inlineIconText}><CircleCheck size={19} color={colors.primary} /><Text style={styles.cardTitle}>Nước hôm nay</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Xem lịch sử uống nước" onPress={openWaterHistory} style={styles.inlineIconText}><CalendarDays size={16} color={colors.primary} /><Text style={styles.linkText}>Lịch sử</Text></Pressable></View><View style={styles.waterNumbers}><View><Text style={styles.largeNumber}>{water.toLocaleString('vi-VN')} <Text style={styles.unit}>ml</Text></Text><Text style={styles.waterGoal}>Mục tiêu {waterTarget.toLocaleString('vi-VN')} ml</Text></View><Text style={styles.percent}>{Math.round((water / Math.max(1, waterTarget)) * 100)}%</Text></View><View style={styles.progressTrack} accessibilityLabel={`${water} trên ${waterTarget} ml`} accessibilityRole="progressbar"><View style={[styles.waterFill, { width: `${Math.min(100, (water / Math.max(1, waterTarget)) * 100)}%` }]} /></View><View style={styles.waterActions}><Pressable accessibilityLabel="Thêm 250 ml nước" accessibilityRole="button" disabled={waterAdding} onPress={() => { addWater(); }} style={[styles.primaryAction, waterAdding && styles.actionDisabled]}>{waterAdding ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <><CircleCheck size={17} color={colors.onPrimary} /><Text style={styles.primaryActionText}>250 ml nước</Text></>}</Pressable><Pressable accessibilityLabel="Thêm đồ uống khác" accessibilityRole="button" onPress={onOpenScan} style={styles.secondaryAction}><Info size={17} color={colors.primary} /><Text style={styles.linkText}>Thêm đồ uống</Text></Pressable></View>{waterFeedback ? <View style={styles.waterFeedback}><CircleCheck size={15} color={waterFeedback.tone === 'success' ? colors.primary : colors.danger} /><Text style={[styles.waterFeedbackText, { color: waterFeedback.tone === 'success' ? colors.primary : colors.danger }]}>{waterFeedback.text}</Text></View> : null}</View>
     <WaterHistoryModal visible={waterHistoryVisible} date={date} entries={waterHistory} loading={waterHistoryLoading} onClose={() => setWaterHistoryVisible(false)} onOpenDiary={onOpenDiary} />
     <SectionHeader title="Việc tiếp theo" action="Xem lịch trình" onPress={onOpenSchedule} />
-    {nextMeal ? <Pressable accessibilityRole="button" accessibilityLabel="Bữa ăn tiếp theo" onPress={onOpenSchedule} style={styles.listCard}><BookOpen size={20} color={colors.primary} /><View style={styles.listBody}><Text style={styles.eyebrow}>{mealLabel(nextMeal.meal_type)} · {nextMeal.scheduled_time ?? 'Theo kế hoạch'}</Text><Text style={styles.listTitle}>{nextMeal.suggestion ?? 'Bữa ăn trong kế hoạch'}</Text><Text style={styles.mutedText}>{nextMeal.weight_g ? `Tham chiếu: ${nextMeal.weight_g}g · ` : ''}{Math.round(nextMeal.kcal ?? nextMeal.estimated_kcal ?? 0)} kcal dự kiến</Text></View><ChevronRight size={18} color={colors.mutedText} /></Pressable> : <EmptyRow text="Chưa có bữa ăn tiếp theo trong kế hoạch." />}
-    {nextWorkout ? <Pressable accessibilityRole="button" accessibilityLabel="Buổi tập tiếp theo" onPress={onOpenWorkout} style={styles.listCard}><HeartPulse size={20} color={colors.primary} /><View style={styles.listBody}><Text style={styles.eyebrow}>Tập luyện · {nextWorkout.scheduled_time ?? 'Theo kế hoạch'}</Text><Text style={styles.listTitle}>{nextWorkout.activity ?? 'Buổi tập'}</Text><Text style={styles.mutedText}>{nextWorkout.duration_minutes ?? 0} phút · {Math.round(nextWorkout.burned_kcal ?? 0)} kcal dự kiến</Text></View><ChevronRight size={18} color={colors.mutedText} /></Pressable> : null}
-    <SectionHeader title="Tóm tắt ăn uống" trailing={`${kcalEaten} kcal`} /><View style={styles.summaryCard}>{meals.length ? meals.slice(0, 3).map((meal, index) => <View key={`${meal.id ?? meal.meal_type}-${index}`} style={styles.summaryRow}><Text style={styles.summaryMealText}>{mealLabel(meal.meal_type)} · {meal.summary ?? 'Đã ghi nhận'}</Text><Text style={styles.summaryKcal}>{Math.round(meal.meal_kcal ?? 0)} kcal</Text></View>) : <Text style={styles.mutedText}>Chưa ghi nhận bữa ăn nào.</Text>}<View style={styles.actionRow}><Pressable accessibilityRole="button" accessibilityLabel="Thêm món" onPress={onOpenFoodSearch} style={styles.textAction}><Text style={styles.linkText}>+ Thêm món</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Xem nhật ký" onPress={onOpenDiary} style={styles.textAction}><Text style={styles.linkText}>Xem nhật ký</Text><ChevronRight size={16} color={colors.primary} /></Pressable></View></View>
-    <SectionHeader title="Tóm tắt tập luyện" trailing={`${workoutMinutes} phút · ${burnedKcal} kcal`} /><View style={styles.summaryCard}>{workouts.length ? workouts.slice(0, 3).map(workout => <View key={workout.id} style={styles.summaryRow}><Text style={styles.bodyText}>{workout.activity_type} ({workout.duration_minutes}p)</Text><Text style={styles.mutedText}>Thực tế</Text></View>) : <Text style={styles.mutedText}>Chưa ghi nhận buổi tập nào.</Text>}<View style={styles.actionRow}><Pressable accessibilityRole="button" accessibilityLabel="Ghi buổi tập" onPress={onOpenWorkout} style={styles.textAction}><Text style={styles.linkText}>+ Ghi buổi tập</Text></Pressable><Pressable accessibilityRole="button" accessibilityLabel="Mở thư viện bài tập" onPress={onOpenWorkoutLibrary} style={styles.textAction}><Text style={styles.linkText}>Thư viện bài tập</Text><ChevronRight size={16} color={colors.primary} /></Pressable></View></View>
+    {nextMeal ? <Pressable accessibilityRole="button" accessibilityLabel="Bữa ăn tiếp theo" onPress={() => onOpenNextMeal(date)} style={styles.listCard}><BookOpen size={20} color={colors.primary} /><View style={styles.listBody}><Text style={styles.eyebrow}>{mealLabel(nextMeal.meal_type)} · {nextMeal.scheduled_time ?? 'Theo kế hoạch'}</Text><Text style={styles.listTitle}>{nextMeal.suggestion ?? 'Bữa ăn trong kế hoạch'}</Text><Text style={styles.mutedText}>{nextMeal.weight_g ? `Tham chiếu: ${nextMeal.weight_g}g · ` : ''}{Math.round(nextMeal.kcal ?? nextMeal.estimated_kcal ?? 0)} kcal dự kiến</Text></View><ChevronRight size={18} color={colors.mutedText} /></Pressable> : <EmptyRow text="Chưa có bữa ăn tiếp theo trong kế hoạch." />}
+    {nextWorkout ? <Pressable accessibilityRole="button" accessibilityLabel="Buổi tập tiếp theo" onPress={() => onOpenNextWorkout(date)} style={styles.listCard}><HeartPulse size={20} color={colors.primary} /><View style={styles.listBody}><Text style={styles.eyebrow}>Tập luyện · {nextWorkout.scheduled_time ?? 'Theo kế hoạch'}</Text><Text style={styles.listTitle}>{nextWorkout.activity ?? 'Buổi tập'}</Text><Text style={styles.mutedText}>{nextWorkout.duration_minutes ?? 0} phút · {Math.round(nextWorkout.burned_kcal ?? 0)} kcal dự kiến</Text></View><ChevronRight size={18} color={colors.mutedText} /></Pressable> : null}
+    <SectionHeader title="Tóm tắt ăn uống" trailing={`${kcalEaten.toLocaleString('vi-VN')} kcal`} />
+    <View style={styles.summaryCard}>
+      {meals.length ? meals.slice(0, 3).map((meal, index) => {
+        const MealIcon = mealIcon(meal.meal_type);
+        return (
+          <View key={`${meal.id ?? meal.meal_type}-${index}`} style={[styles.summaryRow, index > 0 && styles.summaryRowBorder]}>
+            <View style={styles.summaryIconTile}><MealIcon size={17} color={colors.primary} /></View>
+            <View style={styles.summaryBody}>
+              <View style={styles.summaryTopLine}>
+                <Text style={styles.summaryTitle} numberOfLines={1}>{mealLabel(meal.meal_type)}</Text>
+                <Text style={styles.summaryKcal}>{Math.round(meal.meal_kcal ?? 0).toLocaleString('vi-VN')} kcal</Text>
+              </View>
+              <Text style={styles.summaryDescription} numberOfLines={2}>{meal.summary?.trim()}</Text>
+            </View>
+          </View>
+        );
+      }) : (
+        <View style={styles.summaryEmpty}>
+          <View style={styles.summaryEmptyIcon}><Utensils size={17} color={colors.mutedText} /></View>
+          <Text style={styles.mutedText}>Chưa ghi nhận bữa ăn nào.</Text>
+        </View>
+      )}
+      <View style={styles.summaryActions}>
+        <SummaryButton primary icon={Plus} label="Thêm món" onPress={onOpenFoodSearch} />
+        <SummaryButton chevron label="Xem nhật ký" onPress={onOpenDiary} />
+      </View>
+    </View>
+    <SectionHeader title="Tóm tắt tập luyện" trailing={`${workoutMinutes} phút · ${burnedKcal.toLocaleString('vi-VN')} kcal`} />
+    <View style={styles.summaryCard}>
+      {workouts.length ? workouts.slice(0, 3).map((workout, index) => {
+        const WorkoutIcon = activityIcon(workout.activity_type);
+        const kcal = Math.round(Number(workout.burned_kcal || 0));
+        return (
+          <View key={workout.id} style={[styles.summaryRow, index > 0 && styles.summaryRowBorder]}>
+            <View style={styles.summaryIconTile}><WorkoutIcon size={17} color={colors.primary} /></View>
+            <View style={styles.summaryBody}>
+              <View style={styles.summaryTopLine}>
+                <Text style={styles.summaryTitle} numberOfLines={1}>{workoutTitle(workout)}</Text>
+                <View style={styles.actualBadge}><Text style={styles.actualBadgeText} numberOfLines={1}>Thực tế</Text></View>
+              </View>
+              <Text style={styles.summaryDescription}>{workout.duration_minutes ?? 0} phút{kcal > 0 ? ` · ${kcal.toLocaleString('vi-VN')} kcal` : ''}</Text>
+            </View>
+          </View>
+        );
+      }) : (
+        <View style={styles.summaryEmpty}>
+          <View style={styles.summaryEmptyIcon}><Dumbbell size={17} color={colors.mutedText} /></View>
+          <Text style={styles.mutedText}>Chưa ghi nhận buổi tập nào.</Text>
+        </View>
+      )}
+      <View style={styles.summaryActions}>
+        <SummaryButton primary icon={Plus} label="Ghi buổi tập" onPress={onOpenWorkout} />
+        <SummaryButton chevron icon={Library} label="Thư viện" accessibilityLabel="Mở thư viện bài tập" onPress={onOpenWorkoutLibrary} />
+      </View>
+    </View>
     <Pressable accessibilityRole="button" accessibilityLabel="Thống kê sức khỏe" onPress={onOpenStats} style={styles.statsCard}><BarChart3 size={20} color={colors.primary} /><View style={styles.listBody}><Text style={styles.listTitle}>Thống kê sức khỏe</Text><Text style={styles.mutedText}>Xem xu hướng 7 ngày, 30 ngày và BMI</Text></View><ChevronRight size={18} color={colors.primary} /></Pressable>
-  </ScrollView>;
+      </ScrollView>
+      <WeightEntryModal
+        description="Ghi lại cân nặng hôm nay để theo dõi tiến độ mỗi ngày."
+        dismissLabel="Để sau"
+        helperText={
+          previousWeight
+            ? `Lần gần nhất: ${formatWeightKg(previousWeight)} kg`
+            : 'Bạn có thể bỏ qua và ghi sau trong Nhật ký.'
+        }
+        onRequestClose={dismissWeightPrompt}
+        onSave={handleSaveTodayWeight}
+        saveLabel="Lưu cân nặng"
+        title="Hôm nay bạn đã cân thử chưa?"
+        visible={weightPromptVisible}
+      />
+    </>
+  );
 }
 
 function MacroChart({ protein, carbs, fat, targetProtein, targetCarbs, targetFat }: { protein: number; carbs: number; fat: number; targetProtein?: number; targetCarbs?: number; targetFat?: number }) {
@@ -150,20 +274,35 @@ function MacroChart({ protein, carbs, fat, targetProtein, targetCarbs, targetFat
   const radius = 38;
   const circumference = 2 * Math.PI * radius;
   let offset = 0;
-  return <View style={styles.macroChart} accessibilityLabel={useTarget ? 'Tỷ trọng macro mục tiêu' : 'Tỷ trọng macro đã ghi nhận'} accessibilityRole="image"><View style={styles.donut}><Svg width={108} height={108} viewBox="0 0 108 108"><SvgCircle cx="54" cy="54" r={radius} stroke={colors.track} strokeWidth="12" fill="none" />{total > 0 ? entries.map(item => { const segment = circumference * (item.value / total); const currentOffset = offset; offset += segment; return <SvgCircle key={item.label} cx="54" cy="54" r={radius} stroke={item.color} strokeWidth="12" fill="none" strokeDasharray={`${segment} ${circumference - segment}`} strokeDashoffset={-currentOffset} transform="rotate(-90 54 54)" />; }) : null}</Svg><View style={styles.donutCenter}><Text style={styles.donutTotal}>{total ? `${Math.round(total)}g` : '—'}</Text><Text style={styles.donutLabel}>{useTarget ? 'mục tiêu' : 'đã ghi nhận'}</Text></View></View><View style={styles.macroLegend}>{entries.map(item => <View key={item.label} style={styles.legendRow}><View style={[styles.legendDot, { backgroundColor: item.color }]} /><Text style={styles.legendLabel}>{item.label}</Text><Text style={styles.legendValue}>{Math.round(item.value)}g</Text><Text style={styles.legendPercent}>{total ? `${Math.round((item.value / total) * 100)}%` : '—'}</Text></View>)}</View></View>;
+  return <View style={styles.macroChart} accessibilityLabel={useTarget ? 'Tỷ trọng macro mục tiêu' : 'Tỷ trọng macro đã ghi nhận'} accessibilityRole="image"><View style={styles.donut}><Svg width={108} height={108} viewBox="0 0 108 108"><SvgCircle cx="54" cy="54" r={radius} stroke={colors.track} strokeWidth="12" fill="none" />{total > 0 ? entries.map(item => { const segment = circumference * (item.value / total); const currentOffset = offset; offset += segment; return <SvgCircle key={item.label} cx="54" cy="54" r={radius} stroke={item.color} strokeWidth="12" fill="none" strokeDasharray={`${segment} ${circumference - segment}`} strokeDashoffset={-currentOffset} transform="rotate(-90 54 54)" />; }) : null}</Svg><View style={styles.donutCenter}><Text style={styles.donutTotal}>{total ? `${Math.round(total)}g` : '—'}</Text><Text style={styles.donutLabel}>{useTarget ? 'mục tiêu' : 'ghi nhận'}</Text></View></View><View style={styles.macroLegend}>{entries.map(item => <View key={item.label} style={styles.legendRow}><View style={[styles.legendDot, { backgroundColor: item.color }]} /><Text style={styles.legendLabel}>{item.label}</Text><Text style={styles.legendValue}>{Math.round(item.value)}g</Text><Text style={styles.legendPercent}>{total ? `${Math.round((item.value / total) * 100)}%` : '—'}</Text></View>)}</View></View>;
 }
 function WaterHistoryModal({ visible, date, entries, loading, onClose, onOpenDiary }: { visible: boolean; date: string; entries: WaterLog[]; loading: boolean; onClose: () => void; onOpenDiary: () => void }) {
   const beverageLabels: Record<string, string> = { WATER: 'Nước lọc', SOUP: 'Canh', MILK: 'Sữa', TEA: 'Trà', COFFEE: 'Cà phê', ALCOHOL: 'Đồ uống có cồn' };
   return <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}><View style={styles.modalBackdrop}><View style={styles.historySheet}><View style={styles.modalHeader}><View><Text style={styles.modalTitle}>Lịch sử uống nước</Text><Text style={styles.modalSubtitle}>{dateLabel(date)}</Text></View><Pressable accessibilityRole="button" accessibilityLabel="Đóng lịch sử uống nước" onPress={onClose} style={styles.modalClose}><X size={20} color={colors.text} /></Pressable></View>{loading ? <View style={styles.modalState}><ActivityIndicator color={colors.primary} /><Text style={styles.mutedText}>Đang tải lịch sử...</Text></View> : entries.length ? <ScrollView style={styles.historyList}>{entries.map(entry => <View key={entry.id ?? `${entry.log_date}-${entry.volume_ml}-${entry.logged_at}`} style={styles.historyRow}><View style={styles.historyIcon}><CircleCheck size={17} color={colors.primary} /></View><View style={styles.historyBody}><Text style={styles.historyLabel}>{beverageLabels[entry.beverage_type ?? 'WATER'] ?? 'Đồ uống'}</Text><Text style={styles.mutedText}>{entry.logged_at ? new Date(entry.logged_at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : 'Trong ngày'}</Text></View><Text style={styles.historyVolume}>{entry.volume_ml.toLocaleString('vi-VN')} ml</Text></View>)}</ScrollView> : <View style={styles.modalState}><CircleCheck size={28} color={colors.mutedText} /><Text style={styles.emptyTitle}>Chưa có lần uống nào</Text><Text style={styles.emptyText}>Các lần bạn thêm nước hôm nay sẽ xuất hiện ở đây.</Text></View>}<View style={styles.modalActions}><Pressable accessibilityRole="button" onPress={onClose} style={styles.secondaryAction}><Text style={styles.linkText}>Đóng</Text></Pressable><Pressable accessibilityRole="button" onPress={() => { onClose(); onOpenDiary(); }} style={styles.primaryAction}><Text style={styles.primaryActionText}>Mở nhật ký đầy đủ</Text><ChevronRight size={17} color={colors.onPrimary} /></Pressable></View></View></View></Modal>;
 }
-function SectionHeader({ title, trailing, action, onPress }: { title: string; trailing?: string; action?: string; onPress?: () => void }) { return <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{title}</Text>{action ? <Pressable accessibilityRole="button" onPress={onPress} style={styles.inlineIconText}><Text style={styles.linkText}>{action}</Text><ChevronRight size={16} color={colors.primary} /></Pressable> : <Text style={styles.bodyText}>{trailing}</Text>}</View>; }
+// Pressable chỉ xử lý thao tác nhấn; nền, viền và bố cục nằm ở View bên trong.
+function SummaryButton({ label, accessibilityLabel, icon: Icon, primary = false, chevron = false, onPress }: { label: string; accessibilityLabel?: string; icon?: typeof Activity; primary?: boolean; chevron?: boolean; onPress: () => void }) {
+  const tint = primary ? colors.onPrimary : colors.primary;
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={accessibilityLabel ?? label} onPress={onPress} style={styles.actionSlot}>
+      {({ pressed }) => (
+        <View style={[styles.actionSurface, primary ? styles.actionPrimary : styles.actionSecondary, pressed && styles.pressed]}>
+          {Icon ? <Icon size={16} color={tint} /> : null}
+          <Text style={[styles.actionText, { color: tint }]} numberOfLines={1}>{label}</Text>
+          {chevron ? <ChevronRight size={15} color={tint} /> : null}
+        </View>
+      )}
+    </Pressable>
+  );
+}
+function SectionHeader({ title, trailing, action, onPress }: { title: string; trailing?: string; action?: string; onPress?: () => void }) { return <View style={styles.sectionHeader}><Text style={styles.sectionTitle}>{title}</Text>{action ? <Pressable accessibilityRole="button" onPress={onPress} style={styles.inlineIconText}><Text style={styles.linkText}>{action}</Text><ChevronRight size={16} color={colors.primary} /></Pressable> : trailing ? <View style={styles.sectionTrailingPill}><Text style={styles.sectionTrailingText}>{trailing}</Text></View> : null}</View>; }
 function EmptyRow({ text }: { text: string }) { return <View style={styles.emptyRow}><Text style={styles.mutedText}>{text}</Text></View>; }
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background }, content: { padding: spacing.md, paddingBottom: spacing.xl * 2, gap: spacing.md }, greetingBlock: { paddingHorizontal: spacing.xs, paddingTop: spacing.sm, paddingBottom: spacing.xs, gap: spacing.xs }, greetingTitle: { ...typography.displayLgMobile, color: colors.text }, greetingName: { color: colors.primary }, greetingSuggestion: { ...typography.bodyMd, color: colors.mutedText },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, dateText: { ...typography.labelSm, color: colors.mutedText },
   featuredActions: { width: '100%', alignSelf: 'stretch', flexDirection: 'row', alignItems: 'stretch', justifyContent: 'space-between' }, featurePressable: { width: '49%', height: 60, borderRadius: radii.md, overflow: 'hidden' }, scanHeroSurface: { width: '100%', height: 60, paddingHorizontal: spacing.sm, borderRadius: radii.md, backgroundColor: '#226B4D', justifyContent: 'center' }, planHeroSurface: { width: '100%', height: 60, paddingHorizontal: spacing.sm, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: '#D0D8D1', justifyContent: 'center' }, featureTileContent: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, featureIconPrimary: { width: 32, height: 32, borderRadius: radii.sm, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' }, featureIconSecondary: { width: 32, height: 32, borderRadius: radii.sm, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' }, featureTitlePrimary: { ...typography.labelLg, color: colors.onPrimary, flexShrink: 1 }, featureTitleSecondary: { ...typography.labelLg, color: colors.text, flexShrink: 1 },
-  energyCard: { padding: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: spacing.md }, waterCard: { padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: spacing.md }, cardHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm }, cardTitle: { ...typography.headlineMd, color: colors.text }, cardSubtitle: { ...typography.bodySm, color: colors.mutedText, marginTop: spacing.xs }, remaining: { ...typography.labelSm, color: colors.primary, textAlign: 'right', maxWidth: 100 }, progressTrack: { height: 8, borderRadius: 999, backgroundColor: colors.track, overflow: 'hidden' }, progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 999 }, waterFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 999 }, energyMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, inlineIconText: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, bodyText: { ...typography.bodySm, color: colors.text }, linkText: { ...typography.labelSm, color: colors.primary }, macroRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm }, macro: { flex: 1, gap: spacing.xs }, macroValue: { ...typography.titleMd, color: colors.text }, waterNumbers: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }, largeNumber: { ...typography.headlineLg, color: colors.text }, unit: { ...typography.bodySm, color: colors.mutedText }, percent: { ...typography.labelLg, color: colors.primary }, waterActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, primaryAction: { minHeight: 44, flex: 1, borderRadius: radii.sm, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs }, primaryActionText: { ...typography.labelSm, color: colors.onPrimary }, secondaryAction: { minHeight: 44, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm }, sectionTitle: { ...typography.headlineMd, color: colors.text }, listCard: { minHeight: 76, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, listBody: { flex: 1, gap: spacing.xs }, eyebrow: { ...typography.labelSm, color: colors.primary }, listTitle: { ...typography.titleMd, color: colors.text }, mutedText: { ...typography.bodySm, color: colors.mutedText }, summaryCard: { padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: spacing.sm }, summaryRow: { minHeight: 36, flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm }, summaryMealText: { ...typography.bodySm, flex: 1, minWidth: 0, color: colors.text }, summaryKcal: { ...typography.bodySm, width: 64, flexShrink: 0, color: colors.text, textAlign: 'right' }, actionRow: { borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm, flexDirection: 'row', justifyContent: 'space-between' }, textAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, statsCard: { minHeight: 72, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, emptyCard: { padding: spacing.lg, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', gap: spacing.sm }, emptyTitle: { ...typography.titleMd, color: colors.text }, emptyText: { ...typography.bodySm, color: colors.mutedText, textAlign: 'center' }, emptyRow: { paddingVertical: spacing.md, alignItems: 'center' },
+  energyCard: { padding: spacing.md, borderRadius: radii.lg, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: spacing.md }, waterCard: { padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, gap: spacing.md }, cardHeader: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.sm }, cardTitle: { ...typography.headlineMd, color: colors.text }, cardSubtitle: { ...typography.bodySm, color: colors.mutedText, marginTop: spacing.xs }, remaining: { ...typography.labelSm, color: colors.primary, textAlign: 'right', maxWidth: 100 }, progressTrack: { height: 8, borderRadius: 999, backgroundColor: colors.track, overflow: 'hidden' }, progressFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 999 }, waterFill: { height: '100%', backgroundColor: colors.primary, borderRadius: 999 }, energyMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }, inlineIconText: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, bodyText: { ...typography.bodySm, color: colors.text }, linkText: { ...typography.labelSm, color: colors.primary }, macroRow: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: colors.border, paddingTop: spacing.sm }, macro: { flex: 1, gap: spacing.xs }, macroValue: { ...typography.titleMd, color: colors.text }, waterNumbers: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }, largeNumber: { ...typography.headlineLg, color: colors.text }, unit: { ...typography.bodySm, color: colors.mutedText }, percent: { ...typography.labelLg, color: colors.primary }, waterActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, primaryAction: { minHeight: 44, flex: 1, borderRadius: radii.sm, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs }, primaryActionText: { ...typography.labelSm, color: colors.onPrimary }, secondaryAction: { minHeight: 44, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.sm, gap: spacing.sm }, sectionTitle: { ...typography.headlineMd, color: colors.text, flexShrink: 1 }, sectionTrailingPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: radii.round, backgroundColor: colors.primaryTint, flexShrink: 0 }, sectionTrailingText: { ...typography.labelSm, color: colors.primary, fontWeight: '600' }, listCard: { minHeight: 76, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, listBody: { flex: 1, gap: spacing.xs }, eyebrow: { ...typography.labelSm, color: colors.primary }, listTitle: { ...typography.titleMd, color: colors.text }, mutedText: { ...typography.bodySm, color: colors.mutedText }, summaryCard: { borderRadius: radii.lg, overflow: 'hidden', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }, summaryRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: spacing.md, paddingVertical: 12 }, summaryRowBorder: { borderTopWidth: 1, borderTopColor: colors.border }, summaryIconTile: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }, summaryBody: { flex: 1, minWidth: 0, gap: 2 }, summaryTopLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm }, summaryTitle: { ...typography.labelLg, flex: 1, minWidth: 0, color: colors.text }, summaryDescription: { ...typography.bodySm, color: colors.mutedText }, summaryKcal: { ...typography.bodySm, fontWeight: '600', flexShrink: 0, color: colors.text }, actualBadge: { minHeight: 24, minWidth: 62, paddingHorizontal: 10, paddingVertical: 4, borderRadius: radii.round, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }, actualBadgeText: { ...typography.labelSm, color: colors.primary, fontWeight: '600', textAlign: 'center' }, summaryEmpty: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: spacing.md, paddingVertical: 14 }, summaryEmptyIcon: { width: 36, height: 36, borderRadius: 10, backgroundColor: colors.primaryTint, alignItems: 'center', justifyContent: 'center' }, summaryActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderTopWidth: 1, borderTopColor: colors.border, paddingHorizontal: 12, paddingVertical: 10 }, actionSlot: { flex: 1, minWidth: 0 }, actionSurface: { minHeight: 44, paddingHorizontal: 6, borderRadius: radii.sm, borderWidth: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }, actionPrimary: { backgroundColor: colors.primary, borderColor: colors.primary }, actionSecondary: { backgroundColor: colors.surface, borderColor: colors.border }, actionText: { ...typography.labelSm, fontWeight: '600', flexShrink: 1 }, pressed: { opacity: 0.65 }, statsCard: { minHeight: 72, padding: spacing.md, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }, emptyCard: { padding: spacing.lg, borderRadius: radii.md, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', gap: spacing.sm }, emptyTitle: { ...typography.titleMd, color: colors.text }, emptyText: { ...typography.bodySm, color: colors.mutedText, textAlign: 'center' }, emptyRow: { paddingVertical: spacing.md, alignItems: 'center' },
   macroLabel: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   waterGoal: { ...typography.bodySm, color: colors.mutedText, marginTop: spacing.xs },
   energyChart: { gap: spacing.md, paddingVertical: spacing.xs }, chartSummary: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }, chartValue: { ...typography.displayLgMobile, color: colors.text }, chartTarget: { alignItems: 'flex-end' }, chartTargetValue: { ...typography.headlineMd, color: colors.primary }, chartLabel: { ...typography.bodySm, color: colors.mutedText }, chartPlot: { height: 116, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: spacing.xl }, chartColumn: { height: 116, alignItems: 'center', justifyContent: 'flex-end', gap: spacing.xs }, chartBar: { width: 44, borderRadius: radii.sm }, chartBarPrimary: { backgroundColor: colors.primary }, chartBarMuted: { backgroundColor: colors.track }, chartColumnLabel: { ...typography.labelSm, color: colors.mutedText },
