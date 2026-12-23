@@ -42,11 +42,13 @@ import {
 
 export function ScheduleScreen({
   initialDate,
+  initialPage = 'main',
   onOpenChat,
   onSubscreenChange,
   onEditProfile,
 }: {
   initialDate?: string;
+  initialPage?: 'main' | 'setup';
   onOpenChat?: () => void;
   onSubscreenChange?: (open: boolean) => void;
   onEditProfile?: () => void;
@@ -71,9 +73,7 @@ export function ScheduleScreen({
     reload,
     retry,
   } = schedule;
-  const [page, setPage] = useState<'main' | 'history' | 'setup' | 'meal'>(
-    'main',
-  );
+  const [page, setPage] = useState<'main' | 'history' | 'setup' | 'meal'>(initialPage);
   const [mealIndex, setMealIndex] = useState(0);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [detail, setDetail] = useState<{

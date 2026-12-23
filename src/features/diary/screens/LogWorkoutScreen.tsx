@@ -57,6 +57,13 @@ export function LogWorkoutScreen({
   const [activityPickerOpen, setActivityPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const visibleError =
+    error &&
+    kcalText.trim() === '' &&
+    (error.toLowerCase().includes('calo') ||
+      error.toLowerCase().includes('burned_kcal'))
+      ? null
+      : error;
 
   const handleSave = async () => {
     if (saving) return;
@@ -257,9 +264,9 @@ export function LogWorkoutScreen({
             </Text>
           </View>
 
-          {error ? (
+          {visibleError ? (
             <View className="rounded-ui-md border border-[#B42318]/25 bg-[#FDECEC] px-ui-md py-3">
-              <Text className="text-ui-bodySm text-[#B42318]">{error}</Text>
+              <Text className="text-ui-bodySm text-[#B42318]">{visibleError}</Text>
             </View>
           ) : null}
         </ScrollView>

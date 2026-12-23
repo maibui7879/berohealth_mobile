@@ -3,11 +3,12 @@ import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, Pre
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ArrowUp from 'lucide-react-native/icons/arrow-up';
 import BotMessageSquare from 'lucide-react-native/icons/bot-message-square';
-import { aiService, type AiChatStreamEvent, type AiConversation, type AiMessage } from '../../../core/services';
+import { aiService, nutritionService, type AiChatStreamEvent, type AiConversation, type AiMessage, type SuggestPlanResult } from '../../../core/services';
 import { ConversationSheet } from '../components';
 import { colors } from '../../../components';
 
 type ChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; error?: boolean };
+const PLAN_PREVIEW_MARKER = '__BHP_PLAN_PREVIEW__';
 
 function formatMessageTime(value: string) {
   const date = new Date(value);
@@ -64,7 +65,143 @@ function AssistantText({ content }: { content: string }) {
   );
 }
 
-function MessageBubble({ message, thinkingLabel }: { message: ChatMessage; thinkingLabel?: string }) {
+function parsePlanPreview(json: string): SuggestPlanResult {
+  const parsed: unknown = JSON.parse(json);
+  if (!isPlanPreview(parsed)) {
+    throw new Error('Bản xem trước kế hoạch không có đủ dữ liệu.');
+  }
+  return parsed;
+}
+
+function isPlanPreview(value: unknown): value is SuggestPlanResult {
+  if (
+    !isRecord(value) ||
+    typeof value.duration_days !== 'number' ||
+    typeof value.goal_summary !== 'string' ||
+    (value.start_date !== undefined && typeof value.start_date !== 'string') ||
+    (value.end_date !== undefined && typeof value.end_date !== 'string') ||
+    !Array.isArray(value.days) ||
+    value.days.length === 0
+  ) {
+    return false;
+  }
+  return value.days.every(
+    day =>
+      isRecord(day) &&
+      typeof day.day === 'number' &&
+      (day.date === undefined || typeof day.date === 'string') &&
+      Array.isArray(day.meals) &&
+      day.meals.every(
+        meal =>
+          isRecord(meal) &&
+          typeof meal.meal_type === 'string' &&
+          typeof meal.suggestion === 'string' &&
+          typeof meal.kcal === 'number',
+      ),
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function PlanPreviewCard({
+  plan,
+  status,
+  error,
+  onSave,
+  onDismiss,
+}: {
+  plan: SuggestPlanResult;
+  status?: 'preview' | 'saving' | 'saved' | 'dismissed';
+  error?: string;
+  onSave: () => void;
+  onDismiss: () => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const days = plan.days;
+  const visibleDays = expanded ? days : days.slice(0, 3);
+
+  return (
+    <View className="mt-3 rounded-xl border border-[#B9D8C5] bg-[#F7FBF8] p-3">
+      <Text className="text-sm font-bold text-[#226B4D]">Bản xem trước kế hoạch</Text>
+      <Text className="mt-1 text-xs text-[#667085]">
+        {plan.start_date ?? days[0]?.date} – {plan.end_date ?? days[days.length - 1]?.date} · {days.length} ngày
+      </Text>
+      {plan.goal_summary ? <Text className="mt-2 text-sm text-[#24312B]">{plan.goal_summary}</Text> : null}
+      <View className="mt-2 gap-2">
+        {visibleDays.map((day, index) => (
+          <View key={`${day.date ?? day.day}-${index}`} className="rounded-lg bg-white p-2">
+            <Text className="text-xs font-bold text-[#24312B]">
+              {day.date ?? `Ngày ${day.day}`} · {day.total_kcal ?? day.meals.reduce((sum, meal) => sum + (meal.kcal ?? 0), 0)} kcal
+            </Text>
+            {day.meals.map((meal, mealIndex) => (
+              <Text key={`${meal.meal_type}-${mealIndex}`} className="mt-1 text-xs leading-5 text-[#667085]">
+                {meal.meal_type}: {meal.suggestion} ({meal.kcal} kcal)
+              </Text>
+            ))}
+            {day.workout ? (
+              <Text className="mt-1 text-xs leading-5 text-[#226B4D]">
+                Tập luyện: {day.workout.activity ?? day.workout.note ?? 'Theo lịch'}{day.workout.duration_minutes ? ` · ${day.workout.duration_minutes} phút` : ''}
+              </Text>
+            ) : null}
+          </View>
+        ))}
+      </View>
+      {!expanded && days.length > visibleDays.length ? (
+        <Pressable onPress={() => setExpanded(true)} className="mt-2 py-1">
+          <Text className="text-xs font-semibold text-[#226B4D]">Xem thêm {days.length - visibleDays.length} ngày</Text>
+        </Pressable>
+      ) : null}
+      {status === 'saved' ? (
+        <Text className="mt-3 text-sm font-semibold text-[#226B4D]">Đã lưu kế hoạch vào tài khoản.</Text>
+      ) : status === 'dismissed' ? (
+        <Text className="mt-3 text-sm text-[#667085]">Đã bỏ qua bản xem trước. Kế hoạch chưa được lưu.</Text>
+      ) : (
+        <>
+          {error ? <Text className="mt-2 text-xs text-[#B42318]">{error}</Text> : null}
+          <View className="mt-3 flex-row gap-2">
+            <Pressable
+              accessibilityRole="button"
+              disabled={status === 'saving'}
+              onPress={onDismiss}
+              className="min-h-10 flex-1 items-center justify-center rounded-lg border border-[#D0D5DD] px-2"
+            >
+              <Text className="text-xs font-semibold text-[#475467]">Không lưu</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              disabled={status === 'saving'}
+              onPress={onSave}
+              className={`min-h-10 flex-1 flex-row items-center justify-center gap-2 rounded-lg px-2 ${status === 'saving' ? 'bg-[#7FAE92]' : 'bg-[#226B4D]'}`}
+            >
+              {status === 'saving' ? <ActivityIndicator size="small" color="white" /> : null}
+              <Text className="text-xs font-semibold text-white">{status === 'saving' ? 'Đang lưu…' : 'Lưu kế hoạch'}</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
+function MessageBubble({
+  message,
+  thinkingLabel,
+  planPreview,
+  planStatus,
+  planError,
+  onSavePlan,
+  onDismissPlan,
+}: {
+  message: ChatMessage;
+  thinkingLabel?: string;
+  planPreview?: SuggestPlanResult;
+  planStatus?: 'preview' | 'saving' | 'saved' | 'dismissed';
+  planError?: string;
+  onSavePlan: (messageId: string, preview: SuggestPlanResult) => void;
+  onDismissPlan: (messageId: string) => void;
+}) {
   const assistant = message.role === 'assistant';
   return (
     <View className={`mb-3 max-w-[86%] ${assistant ? 'self-start' : 'self-end'}`}>
@@ -80,6 +217,15 @@ function MessageBubble({ message, thinkingLabel }: { message: ChatMessage; think
             </View>
           ) : null
         ) : <Text className="text-[15px] leading-6 text-white">{message.content}</Text>}
+        {assistant && planPreview ? (
+          <PlanPreviewCard
+            plan={planPreview}
+            status={planStatus}
+            error={planError}
+            onSave={() => onSavePlan(message.id, planPreview)}
+            onDismiss={() => onDismissPlan(message.id)}
+          />
+        ) : null}
       </View>
       <Text className={`mt-1 text-[11px] text-[#98A59D] ${assistant ? 'text-left' : 'text-right'}`}>{formatMessageTime(message.createdAt)}</Text>
     </View>
@@ -89,6 +235,9 @@ function MessageBubble({ message, thinkingLabel }: { message: ChatMessage; think
 export function ChatScreen({ onBack: _onBack, showConversations = false, onConversationsChange }: { onBack: () => void; showConversations?: boolean; onConversationsChange?: (visible: boolean) => void }) {
   const { top } = useSafeAreaInsets();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [planPreviews, setPlanPreviews] = useState<Record<string, SuggestPlanResult>>({});
+  const [planStatuses, setPlanStatuses] = useState<Record<string, 'preview' | 'saving' | 'saved' | 'dismissed'>>({});
+  const [planErrors, setPlanErrors] = useState<Record<string, string>>({});
   const [conversationId, setConversationId] = useState<string>();
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [draft, setDraft] = useState('');
@@ -101,6 +250,7 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
   const listRef = useRef<FlatList<ChatMessage>>(null);
   const typingQueueRef = useRef<Array<{ id: string; text: string }>>([]);
   const typingTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const savingPlansRef = useRef(new Set<string>());
 
   const loadConversations = useCallback(async () => {
     setConversationsLoading(true);
@@ -141,6 +291,43 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
     setMessages(current => current.map(message => message.id === id ? update(message) : message));
   }, []);
 
+  const savePlanPreview = useCallback(async (messageId: string, preview: SuggestPlanResult) => {
+    if (planStatuses[messageId] !== 'preview' || savingPlansRef.current.has(messageId)) return;
+    const dateFrom = preview.start_date ?? preview.days[0]?.date;
+    const dateTo = preview.end_date ?? preview.days[preview.days.length - 1]?.date;
+    if (!dateFrom || !dateTo || !preview.days.length) {
+      setPlanErrors(current => ({ ...current, [messageId]: 'Bản xem trước chưa có đủ ngày để lưu.' }));
+      return;
+    }
+
+    savingPlansRef.current.add(messageId);
+    setPlanStatuses(current => ({ ...current, [messageId]: 'saving' }));
+    setPlanErrors(current => ({ ...current, [messageId]: '' }));
+    try {
+      await nutritionService.createPlan({
+        date_from: dateFrom,
+        date_to: dateTo,
+        title: `Kế hoạch ${preview.duration_days || preview.days.length} ngày`,
+        goal_summary: preview.goal_summary,
+        items: preview.days,
+      });
+      setPlanStatuses(current => ({ ...current, [messageId]: 'saved' }));
+    } catch (reason) {
+      setPlanStatuses(current => ({ ...current, [messageId]: 'preview' }));
+      setPlanErrors(current => ({
+        ...current,
+        [messageId]: reason instanceof Error ? reason.message : 'Không thể lưu kế hoạch. Vui lòng thử lại.',
+      }));
+    } finally {
+      savingPlansRef.current.delete(messageId);
+    }
+  }, [planStatuses]);
+
+  const dismissPlanPreview = useCallback((messageId: string) => {
+    setPlanStatuses(current => ({ ...current, [messageId]: 'dismissed' }));
+    setPlanErrors(current => ({ ...current, [messageId]: '' }));
+  }, []);
+
   const enqueueAssistantText = useCallback((id: string, text: string) => {
     if (!text) return;
     typingQueueRef.current.push({ id, text });
@@ -179,10 +366,28 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
           if (event.conversation_id) setConversationId(event.conversation_id);
           if (event.suggested_questions?.length) setSuggestions(event.suggested_questions);
         } else if (event.type === 'token') {
-          enqueueAssistantText(assistantId, event.token);
+          if (event.token.startsWith(PLAN_PREVIEW_MARKER)) {
+            try {
+              const preview = parsePlanPreview(event.token.slice(PLAN_PREVIEW_MARKER.length));
+              setPlanPreviews(current => ({ ...current, [assistantId]: preview }));
+              setPlanStatuses(current => ({ ...current, [assistantId]: 'preview' }));
+              setPlanErrors(current => ({ ...current, [assistantId]: '' }));
+            } catch (reason) {
+              const message = reason instanceof Error ? reason.message : 'Không đọc được bản xem trước kế hoạch.';
+              setError(message);
+              updateAssistant(assistantId, current => ({ ...current, content: message, error: true }));
+            }
+          } else {
+            enqueueAssistantText(assistantId, event.token);
+          }
         } else if (event.type === 'error') {
           if (event.conversation_id) setConversationId(event.conversation_id);
-          throw new Error(event.message);
+          setError(event.message);
+          updateAssistant(assistantId, current => ({
+            ...current,
+            content: event.message,
+            error: true,
+          }));
         }
       }, controller.signal);
     } catch (reason) {
@@ -206,6 +411,9 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
       const visible = history.filter(item => item.role === 'user' || item.role === 'assistant');
       setConversationId(conversation.id);
       setMessages(visible.map((item: AiMessage) => ({ id: item.id, role: item.role as 'user' | 'assistant', content: item.content, createdAt: item.created_at })));
+      setPlanPreviews({});
+      setPlanStatuses({});
+      setPlanErrors({});
       setSuggestions([]);
       onConversationsChange?.(false);
     } finally {
@@ -220,7 +428,7 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
     ]);
   };
 
-  const startNewConversation = () => { setConversationId(undefined); setMessages([]); setSuggestions([]); setError(null); onConversationsChange?.(false); };
+  const startNewConversation = () => { setConversationId(undefined); setMessages([]); setSuggestions([]); setPlanPreviews({}); setPlanStatuses({}); setPlanErrors({}); setError(null); onConversationsChange?.(false); };
 
   return (
     <KeyboardAvoidingView
@@ -235,11 +443,11 @@ export function ChatScreen({ onBack: _onBack, showConversations = false, onConve
             <Text className="text-center text-2xl font-bold text-[#24312B]">Xin chào, tôi là Bero AI</Text>
             <Text className="mt-2 text-center text-[15px] leading-6 text-[#667085]">Tôi có thể hỗ trợ bạn về dinh dưỡng, món ăn và kế hoạch vận động.</Text>
             <View className="mt-6 w-full gap-2">
-              {['Hôm nay tôi nên ăn gì?', 'Gợi ý bữa ăn giàu đạm', 'Đánh giá tiến độ của tôi'].map(item => <Pressable key={item} onPress={() => void sendMessage(item)} className="rounded-xl border border-[#E3E7E3] bg-white px-4 py-3 active:bg-[#EEF6F0]"><Text className="text-sm font-medium text-[#226B4D]">{item}</Text></Pressable>)}
+              {['/plan', 'Hôm nay tôi nên ăn gì?', 'Gợi ý bữa ăn giàu đạm', 'Đánh giá tiến độ của tôi'].map(item => <Pressable key={item} onPress={() => void sendMessage(item)} className="rounded-xl border border-[#E3E7E3] bg-white px-4 py-3 active:bg-[#EEF6F0]"><Text className="text-sm font-medium text-[#226B4D]">{item === '/plan' ? 'Xem trước kế hoạch tuần (/plan)' : item}</Text></Pressable>)}
             </View>
           </View>
         ) : (
-          <FlatList ref={listRef} data={messages} keyExtractor={item => item.id} renderItem={({ item }) => <MessageBubble message={item} thinkingLabel={loading && item.role === 'assistant' ? thinkingLabel : undefined} />} contentContainerStyle={{ paddingTop: 8, paddingBottom: 12 }} onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled" />
+          <FlatList ref={listRef} data={messages} keyExtractor={item => item.id} renderItem={({ item }) => <MessageBubble message={item} thinkingLabel={loading && item.role === 'assistant' ? thinkingLabel : undefined} planPreview={planPreviews[item.id]} planStatus={planStatuses[item.id]} planError={planErrors[item.id]} onSavePlan={(messageId, preview) => { savePlanPreview(messageId, preview); }} onDismissPlan={dismissPlanPreview} />} contentContainerStyle={{ paddingTop: 8, paddingBottom: 12 }} onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })} keyboardShouldPersistTaps="handled" />
         )}
         {suggestions.length > 0 ? (
           <View className="h-[52px]">

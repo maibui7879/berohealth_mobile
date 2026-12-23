@@ -77,8 +77,18 @@ export function useSchedule(viewedPlan: NutritionPlan | null = null) {
       .listPlans({ status: 'ACTIVE', is_template: false }, controller.signal)
       .then(plans => {
         if (!controller.signal.aborted) {
+          const today = localDate();
           setPlan(
-            plans.find(item => item.status === 'ACTIVE' && !item.is_template) ??
+            plans.find(
+              item =>
+                item.status === 'ACTIVE' &&
+                !item.is_template &&
+                item.date_from <= today &&
+                item.date_to >= today,
+            ) ??
+              plans.find(
+                item => item.status === 'ACTIVE' && !item.is_template,
+              ) ??
               null,
           );
         }

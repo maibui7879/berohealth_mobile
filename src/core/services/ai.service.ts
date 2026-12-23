@@ -290,13 +290,14 @@ export const aiService = {
     apiRequest<SuggestPlanResult>('/ai/suggest-plan', {
       method: 'POST',
       body: typeof input === 'number' ? { duration_days: input } : input,
-      timeoutMs: 90000,
+      // Plan generation can take longer while the AI service is cold-starting.
+      timeoutMs: 180000,
     }),
   suggestPlanWith: (input: SuggestPlanInput = {}) =>
     apiRequest<SuggestPlanResult>('/ai/suggest-plan', {
       method: 'POST',
       body: input,
-      timeoutMs: 90000,
+      timeoutMs: 180000,
     }),
   reviewDay: (input: ReviewDayInput) =>
     api.post<Record<string, unknown>>('/ai/review-day', input),

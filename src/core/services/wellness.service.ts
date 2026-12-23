@@ -49,6 +49,26 @@ export interface WaterLog {
   effective_ml?: number;
 }
 
+export interface DailyWellnessStat {
+  date: string;
+  kcal_in: number;
+  kcal_out: number;
+  water_ml: number;
+  water_target_ml: number | null;
+  weight_kg: number | null;
+  bmi: number | null;
+  kcal_target?: number | null;
+  has_log?: boolean;
+}
+
+export interface WellnessStats {
+  from: string;
+  to: string;
+  days: DailyWellnessStat[];
+  has_data?: boolean;
+  water_streak?: { current_days: number; longest_days: number; today_done: boolean };
+}
+
 export const wellnessService = {
   getMenuTemplates: () => api.get<Record<string, unknown>[]>('/wellness/menu-templates'),
   getOnboarding: () => api.get<OnboardingStatus>('/wellness/onboarding'),
@@ -66,7 +86,7 @@ export const wellnessService = {
     if (query?.start_date) params.set('from', query.start_date);
     if (query?.end_date) params.set('to', query.end_date);
     const suffix = params.toString();
-    return api.get<Record<string, unknown>>(`/wellness/stats${suffix ? `?${suffix}` : ''}`);
+    return api.get<WellnessStats>(`/wellness/stats${suffix ? `?${suffix}` : ''}`);
   },
   getWaterStreak: () => api.get<Record<string, unknown>>('/wellness/water/streak'),
   getWater: (date?: string) =>
