@@ -52,6 +52,8 @@ export function MainLayout({
   const [diaryInitialTab, setDiaryInitialTab] = useState<'meals' | 'workouts'>(
     'meals',
   );
+  const [diaryOpenFoodSearch, setDiaryOpenFoodSearch] = useState(false);
+  const [diaryOpenWorkoutLibrary, setDiaryOpenWorkoutLibrary] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showChat, setShowChat] = useState(false);
@@ -108,7 +110,15 @@ export function MainLayout({
   ) : activeTab === 'diary' ? (
     <DiaryScreen
       initialTab={diaryInitialTab}
-      onSubscreenChange={setDiarySubscreen}
+      openFoodSearch={diaryOpenFoodSearch}
+      openWorkoutLibrary={diaryOpenWorkoutLibrary}
+      onSubscreenChange={open => {
+        setDiarySubscreen(open);
+        if (!open) {
+          setDiaryOpenFoodSearch(false);
+          setDiaryOpenWorkoutLibrary(false);
+        }
+      }}
       onOpenPlan={targetDate => {
         setDiarySubscreen(false);
         setScheduleInitialDate(targetDate);
@@ -130,15 +140,28 @@ export function MainLayout({
       userName={userName}
       onOpenDiary={() => {
         setDiaryInitialTab('meals');
+        setDiaryOpenFoodSearch(false);
+        setDiaryOpenWorkoutLibrary(false);
+        setActiveTab('diary');
+      }}
+      onOpenFoodSearch={() => {
+        setDiaryInitialTab('meals');
+        setDiaryOpenFoodSearch(true);
+        setDiaryOpenWorkoutLibrary(false);
         setActiveTab('diary');
       }}
       onOpenSchedule={() => setActiveTab('plans')}
       onOpenScan={() => setShowScan(true)}
       onOpenWorkout={() => {
         setDiaryInitialTab('workouts');
+        setDiaryOpenWorkoutLibrary(false);
         setActiveTab('diary');
       }}
-      onOpenChat={actions.onChat}
+      onOpenWorkoutLibrary={() => {
+        setDiaryInitialTab('workouts');
+        setDiaryOpenWorkoutLibrary(true);
+        setActiveTab('diary');
+      }}
     />
   ) : (
     <View className="flex-1 justify-center px-6">
@@ -157,7 +180,11 @@ export function MainLayout({
     setScheduleSubscreen(false);
     setDiarySubscreen(false);
     if (tab !== 'plans') setScheduleInitialDate(undefined);
-    if (tab === 'diary') setDiaryInitialTab('meals');
+    if (tab === 'diary') {
+      setDiaryInitialTab('meals');
+      setDiaryOpenFoodSearch(false);
+      setDiaryOpenWorkoutLibrary(false);
+    }
     setActiveTab(tab);
   };
   return (
