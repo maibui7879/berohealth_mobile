@@ -11,6 +11,7 @@ import { ChangePasswordScreen } from '../features/settings/screens/ChangePasswor
 import { ScanScreen } from '../features/scan/screens';
 import { ScheduleScreen } from '../features/schedule/screens';
 import { HomeScreen } from '../features/home/screens';
+import { StatisticsScreen } from '../features/statistics/screens';
 import {
   ChatLayout,
   HomeLayout,
@@ -49,13 +50,17 @@ export function MainLayout({
   const [scheduleInitialDate, setScheduleInitialDate] = useState<
     string | undefined
   >(undefined);
+  const [scheduleInitialPage, setScheduleInitialPage] = useState<'main' | 'setup'>('main');
   const [diaryInitialTab, setDiaryInitialTab] = useState<'meals' | 'workouts'>(
     'meals',
   );
+  const [diaryOpenFoodSearch, setDiaryOpenFoodSearch] = useState(false);
+  const [diaryOpenWorkoutLibrary, setDiaryOpenWorkoutLibrary] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showChangePassword, setShowChangePassword] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showStatistics, setShowStatistics] = useState(false);
   const [showConversations, setShowConversations] = useState(false);
   const { t } = useTranslation();
   const notifications = useNotifications();
@@ -86,7 +91,9 @@ export function MainLayout({
           ? 'Kế hoạch'
           : 'Cá nhân',
       );
-  const content = showChat ? (
+  const content = showStatistics ? (
+    <StatisticsScreen onOpenDiary={() => { setShowStatistics(false); setDiaryInitialTab('meals'); setActiveTab('diary'); }} />
+  ) : showChat ? (
     <ChatScreen
       onBack={() => setShowChat(false)}
       showConversations={showConversations}
@@ -108,7 +115,15 @@ export function MainLayout({
   ) : activeTab === 'diary' ? (
     <DiaryScreen
       initialTab={diaryInitialTab}
-      onSubscreenChange={setDiarySubscreen}
+      openFoodSearch={diaryOpenFoodSearch}
+      openWorkoutLibrary={diaryOpenWorkoutLibrary}
+      onSubscreenChange={open => {
+        setDiarySubscreen(open);
+        if (!open) {
+          setDiaryOpenFoodSearch(false);
+          setDiaryOpenWorkoutLibrary(false);
+        }
+      }}
       onOpenPlan={targetDate => {
         setDiarySubscreen(false);
         setScheduleInitialDate(targetDate);
@@ -118,6 +133,7 @@ export function MainLayout({
   ) : activeTab === 'plans' ? (
     <ScheduleScreen
       initialDate={scheduleInitialDate}
+      initialPage={scheduleInitialPage}
       onOpenChat={actions.onChat}
       onSubscreenChange={setScheduleSubscreen}
       onEditProfile={() => {
@@ -130,15 +146,33 @@ export function MainLayout({
       userName={userName}
       onOpenDiary={() => {
         setDiaryInitialTab('meals');
+        setDiaryOpenFoodSearch(false);
+        setDiaryOpenWorkoutLibrary(false);
+        setActiveTab('diary');
+      }}
+      onOpenFoodSearch={() => {
+        setDiaryInitialTab('meals');
+        setDiaryOpenFoodSearch(true);
+        setDiaryOpenWorkoutLibrary(false);
         setActiveTab('diary');
       }}
       onOpenSchedule={() => setActiveTab('plans')}
       onOpenScan={() => setShowScan(true)}
+      onOpenAiPlan={() => {
+        setScheduleInitialPage('setup');
+        setActiveTab('plans');
+      }}
       onOpenWorkout={() => {
         setDiaryInitialTab('workouts');
+        setDiaryOpenWorkoutLibrary(false);
         setActiveTab('diary');
       }}
-      onOpenChat={actions.onChat}
+      onOpenWorkoutLibrary={() => {
+        setDiaryInitialTab('workouts');
+        setDiaryOpenWorkoutLibrary(true);
+        setActiveTab('diary');
+      }}
+      onOpenStats={() => setShowStatistics(true)}
     />
   ) : (
     <View className="flex-1 justify-center px-6">
@@ -152,18 +186,30 @@ export function MainLayout({
     setShowSettings(false);
     setShowChangePassword(false);
     setShowNotifications(false);
+    setShowStatistics(false);
     setShowConversations(false);
     setShowScan(false);
     setScheduleSubscreen(false);
     setDiarySubscreen(false);
-    if (tab !== 'plans') setScheduleInitialDate(undefined);
-    if (tab === 'diary') setDiaryInitialTab('meals');
+    if (tab !== 'plans') {
+      setScheduleInitialDate(undefined);
+      setScheduleInitialPage('main');
+    }
+    if (tab === 'diary') {
+      setDiaryInitialTab('meals');
+      setDiaryOpenFoodSearch(false);
+      setDiaryOpenWorkoutLibrary(false);
+    }
     setActiveTab(tab);
   };
   return (
     <View className="flex-1 bg-[#FAFAF8]">
       <View className="flex-1">
-        {showChat ? (
+        {showStatistics ? (
+          <StandardLayout title="Thống kê" onBack={() => setShowStatistics(false)}>
+            {content}
+          </StandardLayout>
+        ) : showChat ? (
           <ChatLayout
             title="Bero AI"
             onBack={() => setShowChat(false)}
@@ -206,6 +252,7 @@ export function MainLayout({
       !showChangePassword &&
       !showChat &&
       !showNotifications &&
+      !showStatistics &&
       !(activeTab === 'plans' && scheduleSubscreen) &&
       !(activeTab === 'diary' && diarySubscreen) ? (
         <BottomNavigation

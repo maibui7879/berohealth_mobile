@@ -118,6 +118,25 @@ test('opens on today and loads progress and each meal/workout by its original in
   expect(current.workoutStates).toHaveLength(2);
 });
 
+test('selects the active plan that covers today when multiple active plans exist', async () => {
+  const futurePlan: NutritionPlan = {
+    ...plan,
+    id: 'future-plan',
+    date_from: '2026-12-28',
+    date_to: '2027-01-03',
+  };
+  jest.mocked(nutritionService.listPlans).mockResolvedValue([futurePlan, plan]);
+
+  await mount();
+
+  expect(current.plan?.id).toBe(plan.id);
+  expect(nutritionService.getPlanAdherence).toHaveBeenCalledWith(
+    plan.id,
+    TODAY,
+    expect.any(AbortSignal),
+  );
+});
+
 test('changes date only on selection and keeps that selection when reloading the plan', async () => {
   await mount();
   await ReactTestRenderer.act(async () => current.setSelectedDate(NEXT));

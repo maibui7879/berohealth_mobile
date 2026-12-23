@@ -84,11 +84,15 @@ type SubscreenRoute =
 
 export function DiaryScreen({
   initialTab = 'meals',
+  openFoodSearch = false,
+  openWorkoutLibrary = false,
   onOpenChat,
   onOpenPlan,
   onSubscreenChange,
 }: {
   initialTab?: DiaryTab;
+  openFoodSearch?: boolean;
+  openWorkoutLibrary?: boolean;
   onOpenChat?: () => void;
   onOpenPlan?: (targetDate?: string) => void;
   onSubscreenChange?: (open: boolean) => void;
@@ -123,6 +127,20 @@ export function DiaryScreen({
     },
     [onSubscreenChange],
   );
+
+  useEffect(() => {
+    if (!openFoodSearch || route.kind !== 'main') return;
+    navigate({
+      kind: 'search',
+      mealType: defaultMealTypeForNow(),
+      date,
+    });
+  }, [date, navigate, openFoodSearch, route.kind]);
+
+  useEffect(() => {
+    if (!openWorkoutLibrary || route.kind !== 'main') return;
+    navigate({ kind: 'workoutLibrary', date });
+  }, [date, navigate, openWorkoutLibrary, route.kind]);
 
   const handleBack = useCallback(() => {
     if (route.kind === 'portion') {
