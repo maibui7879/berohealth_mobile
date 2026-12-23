@@ -115,7 +115,7 @@ export function useSchedule(
         if (!controller.signal.aborted) setLoadingPlan(false);
       });
     return () => controller.abort();
-  }, [planRevision]);
+  }, [planRevision, today]);
 
   useEffect(() => {
     if (!activePlan || viewedPlan || requestedDate) return;

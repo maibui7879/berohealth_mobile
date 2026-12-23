@@ -4,16 +4,15 @@ import {
   ActivityIndicator,
   Image,
   Modal,
+  PermissionsAndroid,
   Pressable,
+  Platform,
   ScrollView,
   Text,
   View,
 } from 'react-native';
-import {
-  launchCamera,
-  launchImageLibrary,
-  type Asset,
-} from 'react-native-image-picker';
+import { launchImageLibrary, type Asset } from 'react-native-image-picker';
+import { FoodCameraScreen } from '../components/FoodCameraScreen';
 import { colors } from '../../../components';
 import {
   aiService,
@@ -50,7 +49,11 @@ const mealLabels: Record<MealType, string> = {
   POST_WORKOUT: 'Sau tập',
 };
 
-export function ScanScreen() {
+export function ScanScreen({
+  onCameraVisibilityChange,
+}: {
+  onCameraVisibilityChange?: (visible: boolean) => void;
+} = {}) {
   const [image, setImage] = useState<Asset | null>(null);
   const [result, setResult] = useState<AnalyzeFoodResult | null>(null);
   const [mealType, setMealType] = useState<MealType>(mealTypeForNow());
@@ -60,6 +63,7 @@ export function ScanScreen() {
   const [saved, setSaved] = useState(false);
   const [dailySummary, setDailySummary] = useState<DailyDashboard | null>(null);
   const [showMealPicker, setShowMealPicker] = useState(false);
+  const [cameraVisible, setCameraVisible] = useState(false);
 
   const hasWarning = Boolean(
     result && (!result.is_safe_for_user || result.warnings.length),
@@ -95,6 +99,11 @@ export function ScanScreen() {
     setSaving(false);
   };
 
+  const closeCamera = () => {
+    setCameraVisible(false);
+    onCameraVisibilityChange?.(false);
+  };
+
   const analyze = async (asset: Asset | undefined) => {
     if (!asset?.uri) return;
     setImage(asset);
@@ -121,29 +130,57 @@ export function ScanScreen() {
     }
   };
 
-  const pick = async (fromCamera: boolean) => {
+  const openCamera = async () => {
     setError('');
-    const response = fromCamera
-      ? await launchCamera({
-          mediaType: 'photo',
-          quality: 0.8,
-          maxWidth: 1600,
-          maxHeight: 1600,
-          saveToPhotos: false,
-        })
-      : await launchImageLibrary({
-          mediaType: 'photo',
-          quality: 0.8,
-          maxWidth: 1600,
-          maxHeight: 1600,
-          selectionLimit: 1,
-        });
-    if (response.didCancel) return;
-    if (response.errorCode) {
-      setError(response.errorMessage ?? 'Không thể mở camera.');
-      return;
+    try {
+      if (Platform.OS === 'android') {
+        const permission = await PermissionsAndroid.request(
+          PermissionsAndroid.PERMISSIONS.CAMERA,
+          {
+            title: 'Cho phép truy cập camera',
+            message: 'BeroHealth cần camera để chụp ảnh món ăn.',
+            buttonNegative: 'Từ chối',
+            buttonPositive: 'Cho phép',
+          },
+        );
+        if (permission !== PermissionsAndroid.RESULTS.GRANTED) {
+          setError(
+            permission === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN
+              ? 'Quyền camera đã bị từ chối. Hãy bật quyền này trong Cài đặt ứng dụng.'
+              : 'Cần cấp quyền camera để chụp ảnh món ăn.',
+          );
+          return;
+        }
+      }
+
+      setCameraVisible(true);
+      onCameraVisibilityChange?.(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Không thể mở camera.');
     }
-    await analyze(response.assets?.[0]);
+  };
+
+  const pickFromGallery = async () => {
+    setError('');
+    try {
+      const response = await launchImageLibrary({
+        mediaType: 'photo',
+        quality: 0.8,
+        maxWidth: 1600,
+        maxHeight: 1600,
+        selectionLimit: 1,
+      });
+      if (response.didCancel) return;
+      if (response.errorCode) {
+        setError(response.errorMessage ?? 'Không thể mở thư viện ảnh.');
+        return;
+      }
+      await analyze(response.assets?.[0]);
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Không thể mở thư viện ảnh.',
+      );
+    }
   };
 
   const saveMeal = async () => {
@@ -183,6 +220,22 @@ export function ScanScreen() {
     }
   };
 
+  if (cameraVisible) {
+    return (
+      <FoodCameraScreen
+        onClose={closeCamera}
+        onSelectFromGallery={() => {
+          closeCamera();
+          pickFromGallery();
+        }}
+        onCaptured={uri => {
+          closeCamera();
+          analyze({ uri, type: 'image/jpeg' });
+        }}
+      />
+    );
+  }
+
   return (
     <ScrollView
       className="flex-1 bg-[#F8FAF8]"
@@ -214,7 +267,7 @@ export function ScanScreen() {
             </Text>
           </View>
           <Pressable
-            onPress={() => void pick(true)}
+            onPress={openCamera}
             className="mb-3 h-14 flex-row items-center justify-center rounded-2xl bg-[#348568] active:opacity-80"
           >
             <Camera size={20} color="white" />
@@ -223,7 +276,7 @@ export function ScanScreen() {
             </Text>
           </Pressable>
           <Pressable
-            onPress={() => void pick(false)}
+            onPress={pickFromGallery}
             className="h-14 flex-row items-center justify-center rounded-2xl border border-[#348568] bg-white active:opacity-80"
           >
             <BookOpen size={20} color={colors.primary} />
@@ -231,6 +284,11 @@ export function ScanScreen() {
               Chọn từ thư viện
             </Text>
           </Pressable>
+          {error ? (
+            <Text className="mt-3 text-center text-[13px] text-[#B4232D]">
+              {error}
+            </Text>
+          ) : null}
         </View>
       ) : (
         <>
@@ -247,17 +305,6 @@ export function ScanScreen() {
               <X size={20} color="white" />
             </Pressable>
           </View>
-          {loading ? (
-            <View className="mt-4 items-center rounded-2xl bg-white px-5 py-8">
-              <ActivityIndicator color={colors.primary} />
-              <Text className="mt-3 text-[15px] font-semibold text-[#52605A]">
-                Đang phân tích món ăn…
-              </Text>
-              <Text className="mt-1 text-[13px] text-[#8A938D]">
-                Đang kiểm tra nguyên liệu và dị ứng
-              </Text>
-            </View>
-          ) : null}
           {result ? (
             <View className="mt-4 rounded-3xl bg-white p-5">
               <View className="flex-row items-start justify-between">
@@ -381,6 +428,25 @@ export function ScanScreen() {
           bệnh nền.
         </Text>
       </View>
+      <Modal
+        visible={loading}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => undefined}
+      >
+        <View className="flex-1 items-center justify-center bg-black/45 px-8">
+          <View className="w-full items-center rounded-3xl bg-white px-6 py-8">
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text className="mt-4 text-[17px] font-bold text-[#24312B]">
+              Đang phân tích món ăn…
+            </Text>
+            <Text className="mt-2 text-center text-[13px] leading-5 text-[#717873]">
+              Đang ước tính dinh dưỡng và kiểm tra dị ứng
+            </Text>
+          </View>
+        </View>
+      </Modal>
       <Modal
         visible={showMealPicker}
         transparent

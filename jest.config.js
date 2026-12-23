@@ -15,7 +15,7 @@ module.exports = {
   },
   setupFiles: ['<rootDir>/jest.setup.js'],
   transformIgnorePatterns: [
-    'node_modules/(?!((jest-)?react-native|@react-native|react-native-css-interop|lucide-react-native|react-native-config|react-native-image-picker|@notifee)/)',
+    'node_modules/(?!((jest-)?react-native|@react-native|react-native-css-interop|react-native-webview|lucide-react-native|react-native-config|react-native-image-picker|@notifee)/)',
   ],
   moduleNameMapper: {
     '\\.css$': '<rootDir>/jest.css.js',
