@@ -41,10 +41,12 @@ import {
 } from '../plan-display';
 
 export function ScheduleScreen({
+  initialDate,
   onOpenChat,
   onSubscreenChange,
   onEditProfile,
 }: {
+  initialDate?: string;
   onOpenChat?: () => void;
   onSubscreenChange?: (open: boolean) => void;
   onEditProfile?: () => void;
@@ -79,6 +81,10 @@ export function ScheduleScreen({
     index: number;
   } | null>(null);
   const meals = selectedDay?.meals ?? [];
+
+  useEffect(() => {
+    if (initialDate) setSelectedDate(initialDate);
+  }, [initialDate, setSelectedDate]);
   const adjustment = usePlanAdjustment({
     plan,
     date: selectedDate,

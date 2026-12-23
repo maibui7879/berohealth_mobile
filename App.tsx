@@ -140,9 +140,9 @@ function AppContent() {
     }
   }, [setLocale, user?.id, user?.setting?.locale]);
 
-  const routeAuthenticatedUser = useCallback(async (authenticatedUser: CurrentUser) => {
+  const routeAuthenticatedUser = useCallback(async (authenticatedUser: CurrentUser, showChecking = true) => {
     setOnboardingUser(authenticatedUser);
-    setScreen('checking');
+    if (showChecking) setScreen('checking');
     setSetupError(null);
     try {
       const context = await sessionService.loadOnboardingContext();
@@ -223,6 +223,7 @@ function AppContent() {
       }),
     ]).start(() => {
       setIsLogoMorphing(false);
+      setSharedLogoActive(false);
       Animated.parallel([
         Animated.timing(transition, {
           toValue: 1,
@@ -249,7 +250,9 @@ function AppContent() {
     setSharedLogoActive(false);
     const user = await restoreSession(true);
     if (user) {
-      await routeAuthenticatedUser(user);
+      setOnboardingUser(user);
+      setScreen('main');
+      void routeAuthenticatedUser(user, false);
     } else {
       setSetupError(t('Không thể tải hồ sơ người dùng sau khi đăng nhập.'));
       setScreen('setup-error');
@@ -320,6 +323,7 @@ function AppContent() {
           onGoogleRegistered={handleAuthenticated}
           onOtpRequested={input => {
             setRegistrationInput(input);
+            setSharedLogoActive(false);
             setScreen('registerOtp');
           }}
         />
@@ -339,6 +343,7 @@ function AppContent() {
           onBack={() => setScreen('login')}
           onOtpRequested={email => {
             setRecoveryEmail(email);
+            setSharedLogoActive(false);
             setScreen('forgotOtp');
           }}
         />
@@ -379,8 +384,14 @@ function AppContent() {
         >
           <LoginScreen
             onAuthenticated={handleAuthenticated}
-            onForgotPassword={() => setScreen('forgotPassword')}
-            onRegister={() => setScreen('register')}
+            onForgotPassword={() => {
+              setSharedLogoActive(false);
+              setScreen('forgotPassword');
+            }}
+            onRegister={() => {
+              setSharedLogoActive(false);
+              setScreen('register');
+            }}
             transition={transition}
             hideLogoDuringMorph={sharedLogoActive && Boolean(splashLogoLayout)}
             onLogoLayout={handleLoginLogoLayout}
@@ -405,6 +416,7 @@ function AppContent() {
         />
       ) : (
         <MainLayout
+          userName={user?.profile?.full_name}
           onOpenNotifications={() => setOpenNotificationsOnMain(true)}
           openNotifications={openNotificationsOnMain}
           onNotificationsOpened={() => setOpenNotificationsOnMain(false)}

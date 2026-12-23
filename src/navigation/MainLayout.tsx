@@ -7,8 +7,10 @@ import { useNotifications } from '../features/notifications/hooks/useNotificatio
 import { NotificationScreen } from '../features/notifications/screens';
 import { ProfileScreen } from '../features/profile/screens/ProfileScreen';
 import { SettingsScreen } from '../features/settings/screens/SettingsScreen';
+import { ChangePasswordScreen } from '../features/settings/screens/ChangePasswordScreen';
 import { ScanScreen } from '../features/scan/screens';
 import { ScheduleScreen } from '../features/schedule/screens';
+import { HomeScreen } from '../features/home/screens';
 import {
   ChatLayout,
   HomeLayout,
@@ -30,6 +32,7 @@ export function MainLayout({
   openNotifications = false,
   onNotificationsOpened,
   unreadNotificationCount = 0,
+  userName,
 }: {
   onLogout: () => void;
   onOpenChat?: () => void;
@@ -37,12 +40,20 @@ export function MainLayout({
   openNotifications?: boolean;
   onNotificationsOpened?: () => void;
   unreadNotificationCount?: number;
+  userName?: string | null;
 }) {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showScan, setShowScan] = useState(false);
   const [scheduleSubscreen, setScheduleSubscreen] = useState(false);
-  const [scheduleEntry, setScheduleEntry] = useState(0);
+  const [diarySubscreen, setDiarySubscreen] = useState(false);
+  const [scheduleInitialDate, setScheduleInitialDate] = useState<
+    string | undefined
+  >(undefined);
+  const [diaryInitialTab, setDiaryInitialTab] = useState<'meals' | 'workouts'>(
+    'meals',
+  );
   const [showSettings, setShowSettings] = useState(false);
+  const [showChangePassword, setShowChangePassword] = useState(false);
   const [showChat, setShowChat] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showConversations, setShowConversations] = useState(false);
@@ -58,7 +69,9 @@ export function MainLayout({
     onNotifications: onOpenNotifications ?? (() => setShowNotifications(true)),
     unreadCount: unreadNotificationCount || notifications.unreadCount,
   };
-  const title = showSettings
+  const title = showChangePassword
+    ? t('Đổi mật khẩu')
+    : showSettings
     ? t('Cài đặt')
     : showNotifications
     ? t('Thông báo')
@@ -79,8 +92,10 @@ export function MainLayout({
       showConversations={showConversations}
       onConversationsChange={setShowConversations}
     />
+  ) : showChangePassword ? (
+    <ChangePasswordScreen onChanged={onLogout} />
   ) : showSettings ? (
-    <SettingsScreen onPasswordChanged={onLogout} />
+    <SettingsScreen onOpenChangePassword={() => setShowChangePassword(true)} />
   ) : showNotifications ? (
     <NotificationScreen state={notifications} />
   ) : showScan ? (
@@ -91,16 +106,39 @@ export function MainLayout({
       onOpenSettings={() => setShowSettings(true)}
     />
   ) : activeTab === 'diary' ? (
-    <DiaryScreen />
+    <DiaryScreen
+      initialTab={diaryInitialTab}
+      onSubscreenChange={setDiarySubscreen}
+      onOpenPlan={targetDate => {
+        setDiarySubscreen(false);
+        setScheduleInitialDate(targetDate);
+        setActiveTab('plans');
+      }}
+    />
   ) : activeTab === 'plans' ? (
     <ScheduleScreen
-      key={scheduleEntry}
+      initialDate={scheduleInitialDate}
       onOpenChat={actions.onChat}
       onSubscreenChange={setScheduleSubscreen}
       onEditProfile={() => {
         setScheduleSubscreen(false);
         setActiveTab('profile');
       }}
+    />
+  ) : activeTab === 'home' ? (
+    <HomeScreen
+      userName={userName}
+      onOpenDiary={() => {
+        setDiaryInitialTab('meals');
+        setActiveTab('diary');
+      }}
+      onOpenSchedule={() => setActiveTab('plans')}
+      onOpenScan={() => setShowScan(true)}
+      onOpenWorkout={() => {
+        setDiaryInitialTab('workouts');
+        setActiveTab('diary');
+      }}
+      onOpenChat={actions.onChat}
     />
   ) : (
     <View className="flex-1 justify-center px-6">
@@ -112,16 +150,18 @@ export function MainLayout({
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
     setShowChat(false);
     setShowSettings(false);
+    setShowChangePassword(false);
     setShowNotifications(false);
     setShowConversations(false);
     setShowScan(false);
     setScheduleSubscreen(false);
-    // Pressing the plans tab also leaves any historical plan being viewed.
-    if (tab === 'plans') setScheduleEntry(value => value + 1);
+    setDiarySubscreen(false);
+    if (tab !== 'plans') setScheduleInitialDate(undefined);
+    if (tab === 'diary') setDiaryInitialTab('meals');
     setActiveTab(tab);
   };
   return (
-    <View className="flex-1 bg-[#F8FAF8]">
+    <View className="flex-1 bg-[#FAFAF8]">
       <View className="flex-1">
         {showChat ? (
           <ChatLayout
@@ -131,6 +171,10 @@ export function MainLayout({
           >
             {content}
           </ChatLayout>
+        ) : showChangePassword ? (
+          <SettingsLayout title={title} onBack={() => setShowChangePassword(false)}>
+            {content}
+          </SettingsLayout>
         ) : showSettings ? (
           <SettingsLayout title={title} onBack={() => setShowSettings(false)}>
             {content}
@@ -143,10 +187,10 @@ export function MainLayout({
             {content}
           </StandardLayout>
         ) : activeTab === 'home' && !showScan ? (
-          <HomeLayout title={title} actions={actions}>
+          <HomeLayout title={t('Hôm nay')} actions={actions}>
             {content}
           </HomeLayout>
-        ) : activeTab === 'plans' && !showScan ? (
+        ) : (activeTab === 'plans' || activeTab === 'diary') && !showScan ? (
           content
         ) : (
           <StandardLayout
@@ -159,9 +203,11 @@ export function MainLayout({
         )}
       </View>
       {!showSettings &&
+      !showChangePassword &&
       !showChat &&
       !showNotifications &&
-      !(activeTab === 'plans' && scheduleSubscreen) ? (
+      !(activeTab === 'plans' && scheduleSubscreen) &&
+      !(activeTab === 'diary' && diarySubscreen) ? (
         <BottomNavigation
           activeTab={showScan ? null : activeTab}
           onChange={handleTabChange}

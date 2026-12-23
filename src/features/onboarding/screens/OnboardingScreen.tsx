@@ -1400,6 +1400,7 @@ export function OnboardingScreen({
           onClose={() => setFoodPickerOpen(false)}
           onQueryChange={setFoodQuery}
           onSave={() => setFoodPickerOpen(false)}
+          onRemove={item => setFoodPreferences(current => current.filter(candidate => candidate.id !== item.id))}
           onToggle={toggleFoodPreference}
           preferences={foodPreferences}
           query={foodQuery}

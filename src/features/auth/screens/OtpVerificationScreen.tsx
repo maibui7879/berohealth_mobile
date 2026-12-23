@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Keyboard, Pressable, Text, TextInput, View } from 'react-native';
+import type { ElementRef } from 'react';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { ChevronLeft } from 'lucide-react-native';
 import { Alert, Button, colors } from '../../../components';
 import { AuthLayout } from '../../../layouts';
@@ -15,19 +16,14 @@ export interface OtpVerificationScreenProps {
   loading?: boolean;
 }
 
-export function OtpVerificationScreen({
-  email,
-  description,
-  onBack,
-  onConfirm,
-  onResend,
-  error,
-  loading = false,
-}: OtpVerificationScreenProps) {
+export function OtpVerificationScreen({ email, description, onBack, onConfirm, onResend, error, loading = false }: OtpVerificationScreenProps) {
   const { t } = useTranslation();
   const [otp, setOtp] = useState('');
   const [seconds, setSeconds] = useState(60);
-  const inputRef = useRef<{ focus: () => void } | null>(null);
+  const [internalError, setInternalError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const inputRef = useRef<ElementRef<typeof TextInput>>(null);
+  const busy = loading || submitting;
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -35,54 +31,42 @@ export function OtpVerificationScreen({
     return () => clearInterval(timer);
   }, [seconds]);
 
+  const confirm = async () => {
+    if (otp.length !== 6 || busy) return;
+    Keyboard.dismiss();
+    setInternalError(null);
+    setSubmitting(true);
+    try { await onConfirm(otp); }
+    catch (reason) { setInternalError(reason instanceof Error ? reason.message : t('Mã OTP không hợp lệ.')); }
+    finally { setSubmitting(false); }
+  };
+
   const resend = async () => {
-    if (seconds > 0 || loading) return;
-    setOtp('');
-    setSeconds(60);
-    await onResend();
+    if (seconds > 0 || busy) return;
+    setInternalError(null); setOtp(''); setSeconds(60);
+    try { await onResend(); }
+    catch (reason) { setSeconds(0); setInternalError(reason instanceof Error ? reason.message : t('Không thể gửi lại mã OTP.')); }
   };
 
   return (
     <AuthLayout>
-      <View className="flex-1 px-6 pt-4">
-        <Pressable accessibilityRole="button" accessibilityLabel={t('Quay lại')} onPress={onBack} className="h-11 w-11 justify-center">
-          <ChevronLeft color={colors.primary} size={24} />
+      <View style={styles.content}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('Quay lại')} onPress={onBack} style={styles.backButton}><ChevronLeft color={colors.primary} size={24} /></Pressable>
+        <Text style={styles.title}>{t('Xác thực OTP')}</Text>
+        <Text style={styles.description}>{description}</Text>
+        <Text style={styles.email}>{email}</Text>
+        <Pressable accessibilityLabel={t('Nhập mã xác nhận OTP')} onPress={() => inputRef.current?.focus()} style={styles.otpRow}>
+          {Array.from({ length: 6 }, (_, index) => <View key={index} style={[styles.otpBox, otp[index] ? styles.otpBoxFilled : null]}><Text style={styles.otpDigit}>{otp[index] ?? ''}</Text></View>)}
+          <TextInput ref={inputRef} accessibilityLabel={t('Mã xác nhận OTP')} autoFocus keyboardType="number-pad" maxLength={6} onChangeText={value => { setInternalError(null); setOtp(value.replace(/\D/g, '')); }} onSubmitEditing={confirm} style={styles.hiddenInput} value={otp} />
         </Pressable>
-        <Text className="mt-2 text-[28px] font-bold text-[#226B4D]">{t('Xác thực OTP')}</Text>
-        <Text className="mt-4 text-sm leading-5 text-[#667085]">{description}</Text>
-        <Text className="mt-1 text-sm font-bold text-[#24312B]">{email}</Text>
-
-        <Pressable onPress={() => inputRef.current?.focus()} className="relative mt-8 flex-row justify-between">
-          {Array.from({ length: 6 }, (_, index) => (
-            <View key={index} className={`h-14 w-11 items-center justify-center rounded-[14px] border bg-white ${otp[index] ? 'border-[#226B4D]' : 'border-[#E3E7E3]'}`}>
-              <Text className="text-[22px] font-bold text-[#24312B]">{otp[index] ?? ''}</Text>
-            </View>
-          ))}
-          <TextInput
-            ref={inputRef as never}
-            accessibilityLabel={t('Mã xác nhận OTP')}
-            autoFocus
-            keyboardType="number-pad"
-            maxLength={6}
-            onChangeText={value => setOtp(value.replace(/\D/g, ''))}
-            onSubmitEditing={() => {
-              if (otp.length === 6) void onConfirm(otp);
-            }}
-            className="absolute h-px w-px opacity-0"
-            value={otp}
-          />
-        </Pressable>
-
-        {error ? <Alert message={error} className="mb-4 mt-4" tone="error" /> : null}
-        <Button disabled={otp.length !== 6 || loading} fullWidth loading={loading} onPress={() => { Keyboard.dismiss(); void onConfirm(otp); }} size="large">
-          {t('Xác nhận')}
-        </Button>
-        <Pressable accessibilityRole="button" disabled={seconds > 0 || loading} onPress={() => void resend()} className="items-center py-4">
-          <Text className={`text-sm ${seconds === 0 ? 'font-bold text-[#226B4D]' : 'text-[#667085]'}`}>
-            {seconds > 0 ? `${t('Không nhận được mã OTP? Gửi lại')} (${seconds}s)` : t('Gửi lại mã OTP')}
-          </Text>
-        </Pressable>
+        {error || internalError ? <Alert message={error ?? internalError ?? ''} style={styles.error} tone="error" /> : null}
+        <Button disabled={otp.length !== 6 || busy} fullWidth loading={busy} onPress={confirm} size="large">{t('Xác nhận')}</Button>
+        <Pressable accessibilityRole="button" disabled={seconds > 0 || busy} onPress={resend} style={styles.resendButton}><Text style={[styles.resendText, seconds === 0 ? styles.resendActive : null]}>{seconds > 0 ? `${t('Không nhận được mã OTP? Gửi lại')} (${seconds}s)` : t('Gửi lại mã OTP')}</Text></Pressable>
       </View>
     </AuthLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  content: { flex: 1, paddingHorizontal: 24, paddingTop: 16 }, backButton: { width: 44, height: 44, justifyContent: 'center' }, title: { marginTop: 12, color: colors.primary, fontSize: 28, lineHeight: 34, fontWeight: '700' }, description: { marginTop: 16, color: colors.mutedText, fontSize: 14, lineHeight: 20 }, email: { marginTop: 4, color: colors.text, fontSize: 14, lineHeight: 20, fontWeight: '700' }, otpRow: { position: 'relative', flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 32 }, otpBox: { height: 56, flex: 1, maxWidth: 52, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border, borderRadius: 14, backgroundColor: colors.surface }, otpBoxFilled: { borderColor: colors.primary, borderWidth: 2 }, otpDigit: { color: colors.text, fontSize: 22, lineHeight: 28, fontWeight: '700' }, hiddenInput: { position: 'absolute', left: 0, right: 0, height: 56, opacity: 0 }, error: { marginTop: 16, marginBottom: 16 }, resendButton: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingVertical: 12 }, resendText: { color: colors.mutedText, fontSize: 14, textAlign: 'center' }, resendActive: { color: colors.primary, fontWeight: '700' },
+});

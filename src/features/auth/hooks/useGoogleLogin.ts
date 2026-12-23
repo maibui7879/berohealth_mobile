@@ -31,6 +31,12 @@ function getErrorMessage(error: unknown) {
     return `${error.message} (${error.statusCode})`;
   }
 
+  const nativeMessage =
+    error instanceof Error || isErrorWithCode(error) ? error.message : '';
+  if (nativeMessage.toLowerCase().includes('non-recoverable')) {
+    return 'Đăng nhập Google chưa được cấu hình đúng trên thiết bị này. Vui lòng kiểm tra OAuth Android và SHA-1.';
+  }
+
   if (isErrorWithCode(error)) {
     switch (error.code) {
       case statusCodes.SIGN_IN_CANCELLED:
@@ -44,7 +50,12 @@ function getErrorMessage(error: unknown) {
     }
   }
 
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    if (error.message.toLowerCase().includes('non-recoverable')) {
+      return 'Đăng nhập Google chưa được cấu hình đúng trên thiết bị này. Vui lòng dùng email/mật khẩu hoặc liên hệ quản trị viên.';
+    }
+    return error.message;
+  }
   return 'Đăng nhập Google thất bại. Vui lòng thử lại.';
 }
 

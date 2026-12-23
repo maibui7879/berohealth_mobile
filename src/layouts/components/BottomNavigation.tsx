@@ -32,26 +32,28 @@ export function BottomNavigation({
   return (
     <SafeAreaView
       edges={['bottom']}
-      className="border-t border-brand-border bg-brand-surface px-ui-sm"
+      className="border-t border-[#E3E7E3] bg-white px-2"
     >
-      <View className="h-[64px] flex-row items-center">
+      <View className="h-[72px] flex-row items-center">
         {tabs.map((tab, index) => {
           const active = activeTab === tab.key;
           const Icon = tab.icon;
           return (
             <View
               key={tab.key}
-              className={`flex-1 ${index === 2 ? 'ml-[64px]' : ''}`}
+              className={`flex-1 ${index === 2 ? 'ml-[76px]' : ''}`}
             >
               <Pressable
                 accessibilityLabel={t(tab.label)}
                 accessibilityRole="tab"
                 accessibilityState={{ selected: active }}
                 onPress={() => onChange(tab.key)}
-                className="h-[56px] items-center justify-center rounded-ui-md active:opacity-70"
+                className={`h-[56px] items-center justify-center rounded-2xl active:opacity-70 ${
+                  active ? 'bg-[#E8F3EC]' : ''
+                }`}
               >
                 <Icon
-                  size={21}
+                  size={23}
                   color={active ? colors.primary : colors.mutedText}
                   strokeWidth={active ? 2.6 : 1.8}
                 />
@@ -59,12 +61,15 @@ export function BottomNavigation({
                   numberOfLines={1}
                   className={`mt-1 text-[11px] ${
                     active
-                      ? 'font-bold text-brand-primary'
-                      : 'font-medium text-brand-mutedText'
+                      ? 'font-bold text-[#226B4D]'
+                      : 'font-medium text-[#667085]'
                   }`}
                 >
                   {t(tab.label)}
                 </Text>
+                {active ? (
+                  <View className="absolute bottom-0 h-[3px] w-5 rounded-full bg-[#226B4D]" />
+                ) : null}
               </Pressable>
             </View>
           );
@@ -77,12 +82,12 @@ export function BottomNavigation({
             accessibilityLabel={t('Chụp ảnh quét món ăn')}
             accessibilityRole="button"
             onPress={onScan}
-            className="h-[48px] w-[48px] items-center justify-center rounded-ui-round border-4 border-brand-background bg-brand-primary active:opacity-70"
+            className="h-[64px] w-[64px] items-center justify-center rounded-full border-4 border-[#FAFAF8] bg-[#226B4D] active:opacity-70"
           >
-            <Camera size={22} color={colors.surface} strokeWidth={2.2} />
+            <Camera size={27} color={colors.surface} strokeWidth={2.2} />
           </Pressable>
-          <Text className="mt-0.5 text-[10px] font-semibold text-brand-primary">
-            {t('Quét món')}
+          <Text className="mt-0.5 text-[10px] font-semibold text-[#226B4D]">
+            {t('Chụp ảnh')}
           </Text>
         </View>
       </View>

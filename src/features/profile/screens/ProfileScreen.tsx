@@ -1,23 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   Text,
   View,
 } from 'react-native';
+import { launchImageLibrary } from 'react-native-image-picker';
 import {
   ChevronRight,
+  Activity,
   BarChart3,
   BookOpen,
   HeartPulse,
   LogOut,
   Settings,
+  Target,
+  Clock3,
   ThumbsDown,
   ThumbsUp,
   UserRound,
 } from 'lucide-react-native';
 import {
   Alert,
+  AppModal,
   Button,
   Card,
   ConfirmDialog,
@@ -31,6 +38,7 @@ import {
   type UserFoodPreference,
 } from '../../../core/services';
 import { useAuth } from '../../../core/auth';
+import { API_BASE_URL } from '../../../core/config';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import type { LocalProfile } from '../services/local-profile.service';
 import { EditProfileModal, type ProfileEditSection } from '../components/EditProfileModal';
@@ -51,6 +59,12 @@ const localProfileFrom = (user: CurrentUser | null): LocalProfile => ({
   medical_conditions: user?.profile?.medical_conditions,
   blood_type: user?.profile?.blood_type,
 });
+
+function resolveAvatarUrl(avatarUrl?: string | null) {
+  if (!avatarUrl) return null;
+  if (/^https?:\/\//i.test(avatarUrl)) return avatarUrl;
+  return `${API_BASE_URL.replace(/\/+$/, '')}/${avatarUrl.replace(/^\/+/, '')}`;
+}
 
 function displayValue(
   value: string | number | undefined,
@@ -113,8 +127,21 @@ function PreferenceSummary({ label, items, preference }: { label: string; items:
       <View className="flex-row items-center gap-2"><PreferenceIcon size={17} color={preference === 'LIKE' ? colors.primary : colors.danger} strokeWidth={2} /><Text className="text-sm font-semibold text-[#24312B]">{label}</Text></View>
       <Text className="text-xs font-semibold text-[#667085]">{items.length}</Text>
     </View>
-    {items.length ? <View className="flex-row flex-wrap gap-2">{items.map(item => <View key={item} className={`rounded-lg px-3 py-2 ${preference === 'LIKE' ? 'bg-[#EEF6F0]' : 'bg-[#F8EDEC]'}`}><Text className="text-xs font-medium text-[#24312B]">{item}</Text></View>)}</View> : <Text className="text-xs text-[#667085]">{preference === 'LIKE' ? 'Chưa có món yêu thích' : 'Chưa có món không thích'}</Text>}
+    {items.length ? <View className="flex-row flex-wrap gap-2">{items.map(item => <View key={item} className={`rounded-lg px-3 py-2 ${preference === 'LIKE' ? 'bg-[#F1F3F0]' : 'bg-[#F8EDEC]'}`}><Text className="text-xs font-medium text-[#24312B]">{item}</Text></View>)}</View> : <Text className="text-xs text-[#667085]">{preference === 'LIKE' ? 'Chưa có món yêu thích' : 'Chưa có món không thích'}</Text>}
   </View>;
+}
+
+function MetricCard({ label, value, unit, note, onInfo }: { label: string; value: string; unit: string; note: string; onInfo: () => void }) {
+  return <View className="flex-1 rounded-xl bg-[#F7F8F6] p-3">
+    <View className="flex-row items-center justify-between"><Text className="text-xs text-[#718096]">{label}</Text><Pressable accessibilityLabel={`Giải thích ${label}`} accessibilityRole="button" hitSlop={8} onPress={onInfo} className="h-6 w-6 items-center justify-center"><Text className="text-[11px] text-[#84928A]">ⓘ</Text></Pressable></View>
+    <Text className="mt-1 text-2xl font-bold text-[#1F5F47]">{value}</Text>
+    <Text className="text-[11px] text-[#718096]">{unit}</Text>
+    <Text className="mt-1 text-[10px] text-[#84928A]">{note}</Text>
+  </View>;
+}
+
+function TargetMetric({ icon: Icon, label, value, unit }: { icon: typeof Target; label: string; value: string; unit: string }) {
+  return <View className="flex-1 rounded-xl bg-[#F1F3F0] p-3"><View className="flex-row items-center gap-2"><Icon size={15} color={colors.primary} strokeWidth={1.8} /><Text className="text-xs text-[#718096]">{label}</Text></View><Text className="mt-1 text-base font-semibold text-[#226B4D]">{value}</Text><Text className="text-[11px] text-[#718096]">{unit}</Text></View>;
 }
 
 export function ProfileScreen({
@@ -124,13 +151,16 @@ export function ProfileScreen({
   onOpenSettings: () => void;
   onLogout: () => void;
 }) {
-  const { user: authUser } = useAuth();
+  const { user: authUser, restoreSession } = useAuth();
   const { t } = useTranslation();
   const [user, setUser] = useState<CurrentUser | null>(authUser);
   const [loading, setLoading] = useState(!authUser);
   const [error, setError] = useState<string | null>(null);
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarLoadFailed, setAvatarLoadFailed] = useState(false);
   const [editSection, setEditSection] = useState<ProfileEditSection | null>(null);
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const [metricInfo, setMetricInfo] = useState<'BMI' | 'BMR' | 'TDEE' | null>(null);
   const [foodPreferenceOpen, setFoodPreferenceOpen] = useState(false);
   const [foodPreferences, setFoodPreferences] = useState<UserFoodPreference[]>(
     authUser?.food_preferences ?? [],
@@ -151,6 +181,50 @@ export function ProfileScreen({
   );
   const [allergyDraft, setAllergyDraft] = useState('');
   const profile = user?.profile;
+  const avatarUrl = resolveAvatarUrl(profile?.avatar_url);
+
+  const chooseAvatar = async () => {
+    if (avatarUploading) return;
+    const result = await launchImageLibrary({
+      mediaType: 'photo',
+      selectionLimit: 1,
+      presentationStyle: 'pageSheet',
+    });
+    if (result.didCancel || result.errorCode) {
+      if (result.errorMessage) setError(result.errorMessage);
+      return;
+    }
+
+    const asset = result.assets?.[0];
+    if (!asset?.uri) {
+      setError('Không tìm thấy ảnh đã chọn. Vui lòng thử lại.');
+      return;
+    }
+
+    setAvatarUploading(true);
+    setError(null);
+    try {
+      await usersService.uploadAvatar({
+        uri: asset.uri,
+        name: asset.fileName ?? `avatar-${Date.now()}.jpg`,
+        type: asset.type ?? 'image/jpeg',
+      });
+      const refreshedUser = await restoreSession(true);
+      if (refreshedUser) {
+        setUser(refreshedUser);
+        setLocalProfile(localProfileFrom(refreshedUser));
+        setAvatarLoadFailed(false);
+      }
+    } catch (reason) {
+      setError(
+        reason instanceof Error
+          ? reason.message
+          : 'Không thể tải ảnh đại diện lên. Vui lòng thử lại.',
+      );
+    } finally {
+      setAvatarUploading(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -415,7 +489,7 @@ export function ProfileScreen({
   };
 
   return (
-    <View className="flex-1 bg-[#F8FAF8]">
+    <View className="flex-1 bg-[#FAFAF8]">
       <ScrollView
         contentContainerClassName="gap-4 px-6 pb-6"
         showsVerticalScrollIndicator={false}
@@ -430,13 +504,39 @@ export function ProfileScreen({
         ) : null}
         <Card className="gap-5 bg-white p-5">
           <View className="flex-row items-center gap-4">
-          <View className="h-[58px] w-[58px] items-center justify-center rounded-full bg-[#226B4D]">
-            <Text className="text-2xl font-extrabold text-white">
-              {(localProfile.full_name?.trim() || user?.email || 'B')
-                .charAt(0)
-                .toUpperCase()}
-            </Text>
-          </View>
+          <Pressable
+            accessibilityLabel="Đổi ảnh đại diện"
+            accessibilityRole="button"
+            disabled={avatarUploading}
+            onPress={chooseAvatar}
+            className="h-[58px] w-[58px] overflow-hidden rounded-full bg-[#226B4D] active:opacity-75"
+          >
+            {avatarUrl && !avatarLoadFailed ? (
+              <Image
+                accessibilityLabel="Ảnh đại diện"
+                source={{ uri: avatarUrl }}
+                className="h-full w-full"
+                resizeMode="cover"
+                onError={() => {
+                  setAvatarLoadFailed(true);
+                  setError('Không thể tải ảnh đại diện. Vui lòng thử lại.');
+                }}
+              />
+            ) : (
+              <View className="h-full w-full items-center justify-center">
+                <Text className="text-2xl font-extrabold text-white">
+                  {(localProfile.full_name?.trim() || user?.email || 'B')
+                    .charAt(0)
+                    .toUpperCase()}
+                </Text>
+              </View>
+            )}
+            {avatarUploading ? (
+              <View className="absolute inset-0 items-center justify-center bg-black/35">
+                <ActivityIndicator color={colors.surface} />
+              </View>
+            ) : null}
+          </Pressable>
           <View className="flex-1 gap-1">
             <Text className="text-lg font-bold text-[#24312B]">
               {localProfile.full_name?.trim() ||
@@ -452,12 +552,22 @@ export function ProfileScreen({
               <Text className="text-sm font-semibold text-[#24312B]">{t('Mức độ hoàn thiện hồ sơ')}</Text>
               <Text className="text-sm font-bold text-[#226B4D]">{profileCompletion}%</Text>
             </View>
-            <View className="h-2 overflow-hidden rounded-full bg-[#DCE9DF]">
+            <View className="h-2 overflow-hidden rounded-full bg-[#E3E7E2]">
               <View className="h-2 rounded-full bg-[#226B4D]" style={{ width: `${profileCompletion}%` }} />
             </View>
             <Text className="text-xs leading-4 text-[#667085]">{profileCompletion < 100 ? t('Bổ sung thông tin để nhận gợi ý phù hợp hơn.') : t('Hồ sơ của bạn đã đầy đủ.')}</Text>
           </View>
           {profileCompletion < 100 ? <Button fullWidth onPress={() => startEditing(profileProgress.firstIncompleteSection)} variant="outline">{t('Hoàn thiện hồ sơ')}</Button> : null}
+        </Card>
+
+        <Card className="gap-3 bg-white p-4">
+          <View className="flex-row items-center gap-2"><Activity size={18} color={colors.primary} strokeWidth={1.9} /><Text className="text-base font-semibold text-[#24312B]">{t('Chỉ số & mục tiêu ngày')}</Text></View>
+          <View className="flex-row gap-2">
+            <MetricCard label="BMI" value={profile?.bmi == null ? '—' : String(profile.bmi)} unit={profile?.bmi == null ? t('Chưa đủ dữ liệu') : t('Chỉ số cơ thể')} note={profile?.bmi == null ? t('Cần chiều cao và cân nặng') : t('Tham khảo')} onInfo={() => setMetricInfo('BMI')} />
+            <MetricCard label="BMR" value={profile?.bmr == null ? '—' : Math.round(profile.bmr).toLocaleString('vi-VN')} unit={t('kcal/ngày')} note={t('Năng lượng cơ bản')} onInfo={() => setMetricInfo('BMR')} />
+            <MetricCard label="TDEE" value={profile?.tdee == null ? '—' : Math.round(profile.tdee).toLocaleString('vi-VN')} unit={t('kcal/ngày')} note={t('Nhu cầu ước tính')} onInfo={() => setMetricInfo('TDEE')} />
+          </View>
+          <View className="flex-row gap-2"><TargetMetric icon={Target} label={t('Mục tiêu calo')} value={profile?.daily_kcal_target == null ? '—' : Math.round(profile.daily_kcal_target).toLocaleString('vi-VN')} unit="kcal/ngày" /><TargetMetric icon={Clock3} label={t('Mục tiêu nước')} value={profile?.daily_water_target == null ? '—' : Math.round(profile.daily_water_target).toLocaleString('vi-VN')} unit="ml/ngày" /></View>
         </Card>
 
         <SectionHeading icon={UserRound} title={t('Thông tin cá nhân')} editLabel={t('Chỉnh sửa thông tin cá nhân')} onEdit={!loading ? () => startEditing('personal') : undefined} />
@@ -520,7 +630,7 @@ export function ProfileScreen({
           onPress={onOpenSettings}
           className="min-h-14 flex-row items-center gap-4 rounded-[14px] bg-white px-4 active:opacity-75"
         >
-          <View className="h-[34px] w-[34px] items-center justify-center rounded-full bg-[#F1F7F2]">
+          <View className="h-[34px] w-[34px] items-center justify-center rounded-full bg-[#F2F3F0]">
             <Settings size={19} color={colors.primary} />
           </View>
           <Text className="flex-1 text-[15px] font-semibold text-[#24312B]">{t('Cài đặt')}</Text>
@@ -559,6 +669,7 @@ export function ProfileScreen({
         onClose={() => setFoodPreferenceOpen(false)}
         onQueryChange={setFoodQuery}
         onSave={saveFoodPreferences}
+        onRemove={item => setFoodPreferences(current => current.filter(candidate => candidate.id !== item.id))}
         onToggle={toggleFoodPreference}
         preferences={foodPreferences}
         query={foodQuery}
@@ -582,6 +693,47 @@ export function ProfileScreen({
         title={t('Đăng xuất')}
         visible={logoutOpen}
       />
+
+      <AppModal
+        onRequestClose={() => setMetricInfo(null)}
+        title={metricInfo ? `Chỉ số ${metricInfo}` : 'Giải thích chỉ số'}
+        visible={metricInfo !== null}
+        description={metricInfo === 'BMI'
+          ? t('BMI là chỉ số ước tính mối tương quan giữa cân nặng và chiều cao. Công thức: cân nặng (kg) chia cho chiều cao (m) bình phương. Đây chỉ là chỉ số tham khảo, không thay thế đánh giá y khoa.')
+          : metricInfo === 'BMR'
+            ? t('BMR là năng lượng cơ thể cần khi nghỉ ngơi để duy trì các chức năng cơ bản như hô hấp và tuần hoàn. Chỉ số được ước tính từ tuổi, giới tính, chiều cao và cân nặng.')
+            : t('TDEE là tổng năng lượng cơ thể ước tính tiêu hao trong một ngày, được tính từ BMR và mức độ vận động. Mục tiêu calo được điều chỉnh dựa trên mục tiêu của bạn.')}
+        >
+        <View className="gap-3">
+          <View className="items-center rounded-ui-lg border border-[#D7E8DE] bg-[#EAF4EE] px-4 py-4">
+            <Text className="text-ui-labelMd text-brand-mutedText">Giá trị hiện tại</Text>
+            <Text className="mt-1 text-4xl font-bold text-[#1F5F47]">
+              {metricInfo === 'BMI'
+                ? profile?.bmi == null ? '—' : String(profile.bmi)
+                : metricInfo === 'BMR'
+                  ? profile?.bmr == null ? '—' : `${Math.round(profile.bmr).toLocaleString('vi-VN')} kcal`
+                  : profile?.tdee == null ? '—' : `${Math.round(profile.tdee).toLocaleString('vi-VN')} kcal`}
+            </Text>
+          </View>
+
+          <View className="gap-1 rounded-ui-lg border border-brand-border bg-brand-surface px-4 py-3">
+            <Text className="text-ui-titleMd text-brand-text">Chỉ số này có nghĩa là gì?</Text>
+            <Text className="text-ui-bodyMd leading-5 text-brand-mutedText">
+              {metricInfo === 'BMI'
+                ? 'BMI so sánh cân nặng với chiều cao. Công thức: cân nặng (kg) chia cho chiều cao (m) bình phương.'
+                : metricInfo === 'BMR'
+                  ? 'BMR là năng lượng cơ thể cần khi nghỉ ngơi để duy trì các chức năng cơ bản.'
+                  : 'TDEE là tổng năng lượng cơ thể ước tính tiêu hao mỗi ngày, dựa trên BMR và mức vận động.'}
+            </Text>
+          </View>
+
+          <View className="rounded-ui-lg bg-[#FFF8E8] px-4 py-3">
+            <Text className="text-ui-bodySm leading-5 text-[#7A5B18]">
+              Lưu ý: không dùng chỉ số này để tự chẩn đoán hoặc thay thế tư vấn chuyên môn.
+            </Text>
+          </View>
+        </View>
+      </AppModal>
     </View>
   );
 }

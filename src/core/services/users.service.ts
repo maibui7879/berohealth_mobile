@@ -33,6 +33,9 @@ export interface UserProfile {
   gender?: string;
   height_cm?: number;
   current_weight_kg?: number;
+  bmi?: number | null;
+  bmr?: number | null;
+  tdee?: number | null;
   goal_type?: 'LOSE_WEIGHT' | 'MAINTAIN' | 'GAIN_MUSCLE';
   diet_type?: 'STANDARD' | 'VEGAN' | 'VEGETARIAN' | 'KETO' | 'PALEO' | 'HALAL';
   daily_kcal_target?: number;

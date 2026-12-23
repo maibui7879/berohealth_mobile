@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { ChevronRight, KeyRound } from 'lucide-react-native';
 import {
   Alert,
   Button,
@@ -20,9 +21,7 @@ import {
 import { usersService, type UserSettings } from '../../../core/services';
 import {
   useTranslation,
-  type AppLocale,
 } from '../../../core/i18n/I18nProvider';
-import { ChangePasswordSection } from '../components/ChangePasswordSection';
 
 const defaults: UserSettings = {
   show_water: true,
@@ -91,7 +90,7 @@ function TimeInput({
   );
 }
 
-export function SettingsScreen({ onPasswordChanged }: { onPasswordChanged?: () => void } = {}) {
+export function SettingsScreen({ onOpenChangePassword }: { onOpenChangePassword?: () => void } = {}) {
   const { locale, setLocale, t } = useTranslation();
   const [settings, setSettings] = useState<UserSettings>(defaults);
   const [loading, setLoading] = useState(true);
@@ -159,7 +158,7 @@ export function SettingsScreen({ onPasswordChanged }: { onPasswordChanged?: () =
     }
   };
 
-  const updateLocale = async (nextLocale: AppLocale) => {
+  const updateLocale = async (nextLocale: 'vi' | 'en') => {
     if (nextLocale === locale) return;
     setSavingKey('locale');
     setError(null);
@@ -409,7 +408,7 @@ export function SettingsScreen({ onPasswordChanged }: { onPasswordChanged?: () =
             ))}
           </View>
         </Card>
-        {onPasswordChanged ? <ChangePasswordSection onChanged={onPasswordChanged} /> : null}
+        {onOpenChangePassword ? <Pressable accessibilityRole="button" onPress={onOpenChangePassword} className="min-h-14 flex-row items-center gap-3 rounded-[14px] bg-white px-4 active:opacity-75"><View className="h-9 w-9 items-center justify-center rounded-full bg-[#F2F3F0]"><KeyRound size={18} color={colors.primary} /></View><View className="flex-1"><Text className="text-[15px] font-semibold text-[#24312B]">{t('Đổi mật khẩu')}</Text><Text className="text-xs text-[#718096]">{t('Cập nhật mật khẩu đăng nhập')}</Text></View><ChevronRight size={19} color={colors.mutedText} /></Pressable> : null}
       </ScrollView>
     </View>
   );
@@ -459,7 +458,7 @@ const styles = StyleSheet.create({
   timeCard: { gap: spacing.md },
   timeRow: { flexDirection: 'row', gap: spacing.md },
   timeInput: { flex: 1 },
-  languageCard: { gap: spacing.sm },
+  languageCard: { display: 'none' },
   languageOptions: {
     flexDirection: 'row',
     gap: spacing.sm,

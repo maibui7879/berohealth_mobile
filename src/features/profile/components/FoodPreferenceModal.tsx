@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { AppModal, Button, TextField, colors, radii, spacing } from '../../../components';
-import { Animated, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { ThumbsDown, ThumbsUp, type LucideIcon } from 'lucide-react-native';
+import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ThumbsDown, ThumbsUp, X, type LucideIcon } from 'lucide-react-native';
 import type { FoodCatalogItem } from '../../../core/services/nutrition.service';
 import type { FoodPreferenceInput, UserFoodPreference } from '../../../core/services';
 
@@ -72,6 +72,48 @@ function PreferenceButton({
   );
 }
 
+function SelectedPreferenceGroup({
+  title,
+  items,
+  preference,
+  onRemove,
+}: {
+  title: string;
+  items: UserFoodPreference[];
+  preference: FoodPreferenceInput['preference'];
+  onRemove: (item: UserFoodPreference) => void;
+}) {
+  if (!items.length) return null;
+  const Icon = preference === 'LIKE' ? ThumbsUp : ThumbsDown;
+  return (
+    <View style={styles.selectedGroup}>
+      <View style={styles.selectedGroupHeader}>
+        <View style={styles.selectedGroupTitle}>
+          <Icon color={preference === 'LIKE' ? colors.primary : colors.danger} size={16} strokeWidth={2.2} />
+          <Text style={styles.selectedGroupLabel}>{title}</Text>
+        </View>
+        <Text style={styles.selectedCount}>{items.length}</Text>
+      </View>
+      <View style={styles.selectedRows}>
+        {items.map(item => (
+          <View key={item.id} style={styles.selectedRow}>
+            <Text numberOfLines={1} style={styles.selectedName}>{item.food_name_vi}</Text>
+            <Pressable
+              accessibilityLabel={`Bỏ ${item.food_name_vi}`}
+              accessibilityRole="button"
+              hitSlop={8}
+              onPress={() => onRemove(item)}
+              style={styles.removeButton}
+            >
+              <X color={colors.mutedText} size={16} strokeWidth={2} />
+            </Pressable>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export function FoodPreferenceModal({
   visible,
   query,
@@ -84,6 +126,7 @@ export function FoodPreferenceModal({
   onClose,
   onSave,
   onToggle,
+  onRemove,
   onAddCustom,
   t,
 }: {
@@ -98,6 +141,7 @@ export function FoodPreferenceModal({
   onClose: () => void;
   onSave: () => void;
   onToggle: (food: FoodCatalogItem, preference: FoodPreferenceInput['preference']) => void;
+  onRemove: (item: UserFoodPreference) => void;
   onAddCustom: (preference: FoodPreferenceInput['preference']) => void;
   t: Translate;
 }) {
@@ -118,7 +162,7 @@ export function FoodPreferenceModal({
       title={t('Sở thích món ăn')}
       visible={visible}
     >
-      <ScrollView contentContainerStyle={styles.editor} keyboardShouldPersistTaps="handled" style={styles.scroll}>
+      <View style={styles.editor}>
         <View style={styles.searchWrap}>
           <TextField
             containerStyle={styles.searchField}
@@ -139,8 +183,18 @@ export function FoodPreferenceModal({
         </View>
         {searching ? <Text style={styles.emptyText}>{t('Đang tìm món...')}</Text> : null}
         {error ? <Text style={styles.searchError}>{t(error)}</Text> : null}
+        {preferences.length && query.trim().length < 2 ? (
+          <View style={styles.selectedSection}>
+            <View style={styles.selectedHeading}>
+              <Text style={styles.sectionLabel}>{t('Đã chọn')}</Text>
+              <Text style={styles.selectedTotal}>{preferences.length} {t('món')}</Text>
+            </View>
+            <SelectedPreferenceGroup items={preferences.filter(item => item.preference === 'LIKE')} onRemove={onRemove} preference="LIKE" title={t('Món thích')} />
+            <SelectedPreferenceGroup items={preferences.filter(item => item.preference === 'DISLIKE')} onRemove={onRemove} preference="DISLIKE" title={t('Món không thích')} />
+          </View>
+        ) : null}
         {preferences.length ? (
-          <View className="mt-3 gap-2 border-b border-[#E3E7E3] pb-4">
+          <View style={styles.legacySelectedSection}>
             <View className="flex-row items-center justify-between">
               <Text className="text-sm font-semibold text-[#24312B]">{t('Đã chọn')}</Text>
               <Text className="text-xs text-[#667085]">{preferences.length} {t('món')}</Text>
@@ -199,14 +253,15 @@ export function FoodPreferenceModal({
             <Text style={styles.badge}>{item.preference === 'LIKE' ? t('Thích') : t('Không thích')}</Text>
           </View>
         ))}
-      </ScrollView>
+      </View>
     </AppModal>
   );
 }
 
 const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.sm }, action: { flex: 1 },
-  editor: { gap: spacing.sm, paddingBottom: spacing.sm }, scroll: { maxHeight: 440 },
+  editor: { gap: spacing.md, paddingBottom: spacing.sm }, scroll: { maxHeight: 440 }, legacySelectedSection: { display: 'none' },
+  selectedSection: { gap: spacing.md, paddingBottom: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border }, selectedHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, sectionLabel: { color: colors.text, fontSize: 14, fontWeight: '700' }, selectedTotal: { color: colors.mutedText, fontSize: 12 }, selectedGroup: { gap: spacing.xs }, selectedGroupHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, selectedGroupTitle: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs }, selectedGroupLabel: { color: colors.text, fontSize: 13, fontWeight: '600' }, selectedCount: { color: colors.mutedText, fontSize: 12 }, selectedRows: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border }, selectedName: { flex: 1, color: colors.text, fontSize: 13 }, removeButton: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   searchWrap: { position: 'relative' }, searchField: { width: '100%' }, searchInput: { paddingRight: spacing.xl },
   clearButton: { position: 'absolute', right: spacing.sm, bottom: 8, width: 32, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: radii.round, backgroundColor: colors.primaryTint },
   clearText: { color: colors.primary, fontSize: 22, lineHeight: 24 }, emptyText: { color: colors.mutedText, fontSize: 13, lineHeight: 19 }, searchError: { color: colors.danger, fontSize: 13, lineHeight: 19 },
