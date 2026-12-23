@@ -21,6 +21,7 @@ import type {
   NutritionPlanMeal,
 } from '../../../core/services/nutrition.service';
 import { MealNutrition } from '../components/MealNutrition';
+import { PlanPortionReference } from '../components/PlanPortionReference';
 import { PlanBadge } from '../components/PlanDayCards';
 import { usePlanMeal } from '../hooks/usePlanMeal';
 import {
@@ -56,6 +57,11 @@ export function PlanMealDetailScreen({
     null,
   );
   const portions = portionsOf(meal);
+  const plannedKcal =
+    data.state?.planned.kcal ??
+    (portions.every(item => typeof portionKcal(item) === 'number')
+      ? portions.reduce((total, item) => total + Number(portionKcal(item)), 0)
+      : null);
   const status = data.state?.status;
   const canWrite = data.canEdit && data.ready && !data.busy;
   const hasRecords = !!data.state?.summary.checked_in_items;
@@ -162,17 +168,12 @@ export function PlanMealDetailScreen({
               : 'Chưa tải được trạng thái của bữa này.'}
           </Text>
         </Card>
-        <Text className="text-ui-titleMd text-brand-text">
-          Theo kế hoạch · {portions.length} khẩu phần
-        </Text>
-        {data.state ? (
-          <Card className="gap-ui-sm !bg-status-infoBackground !border-status-infoBorder">
-            <Text className="text-ui-bodyMd font-semibold text-status-infoText">
-              Tổng dự kiến của bữa
-            </Text>
-            <MealNutrition values={data.state.planned} />
-          </Card>
-        ) : null}
+        <View className="flex-row flex-wrap items-center justify-between gap-ui-xs">
+          <Text className="text-ui-titleMd text-brand-text">Theo kế hoạch</Text>
+          <Text className="text-ui-labelSm text-brand-mutedText">
+            {portions.length} mục · {amount(plannedKcal, 'kcal')} dự kiến
+          </Text>
+        </View>
         {portions.map((item, index) => (
           <Pressable
             key={index}
@@ -205,11 +206,7 @@ export function PlanMealDetailScreen({
               <Text className="text-ui-bodyMd font-semibold text-brand-text">
                 {portionName(item)}
               </Text>
-              <Text className="text-ui-labelSm text-brand-mutedText">
-                Tham chiếu: {amount(item.weight_g, 'g')} ·{' '}
-                {amount(portionKcal(item), 'kcal')}
-              </Text>
-              <MealNutrition values={{ ...item, kcal: portionKcal(item) }} />
+              <PlanPortionReference item={item} />
               <View className="flex-row items-center justify-between">
                 <Text className="flex-1 text-ui-labelSm text-brand-mutedText">
                   {portionReady(item)
@@ -221,9 +218,13 @@ export function PlanMealDetailScreen({
             </Card>
           </Pressable>
         ))}
-        <Text className="text-ui-titleMd text-brand-text">
-          Đã ghi nhận · {data.records.length} khẩu phần
-        </Text>
+        <View className="flex-row flex-wrap items-center justify-between gap-ui-xs">
+          <Text className="text-ui-titleMd text-brand-text">Đã ghi nhận</Text>
+          <Text className="text-ui-labelSm text-brand-mutedText">
+            {data.records.length} món ·{' '}
+            {amount(data.state?.actual.kcal, 'kcal')} thực tế
+          </Text>
+        </View>
         {data.state && data.ready ? (
           <Card className="gap-ui-sm !bg-brand-primaryTint !border-brand-primary">
             <Text className="text-ui-bodyMd font-semibold text-brand-primary">

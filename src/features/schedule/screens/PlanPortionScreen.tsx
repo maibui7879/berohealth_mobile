@@ -18,9 +18,9 @@ import {
   colors,
 } from '../../../components';
 import { MealNutrition } from '../components/MealNutrition';
+import { PlanPortionReference } from '../components/PlanPortionReference';
 import {
   mealAmount as amount,
-  portionKcal,
   portionName,
   scalePortion,
   type PlanPortion,
@@ -96,10 +96,7 @@ export function PlanPortionScreen({
             <Text className="text-ui-titleMd text-brand-text">
               {portionName(item)}
             </Text>
-            <Text className="text-ui-labelSm text-brand-mutedText">
-              Tham chiếu: {amount(item.weight_g, 'g')} ·{' '}
-              {amount(portionKcal(item), 'kcal')}
-            </Text>
+            <PlanPortionReference item={item} />
             {combined ? (
               <Text className="text-ui-bodySm text-brand-mutedText">
                 Nhập khối lượng của cả khẩu phần này, gồm tất cả thành phần;
@@ -141,7 +138,10 @@ export function PlanPortionScreen({
           </Card>
           <Card className="gap-ui-sm">
             <Text className="text-ui-titleMd text-brand-text">
-              Ước tính theo lượng nhập
+              Ước tính theo lượng đã nhập
+            </Text>
+            <Text className="text-ui-labelSm text-brand-mutedText">
+              Khối lượng: {amount(valid ? parsed : null, 'g')}
             </Text>
             <MealNutrition values={scalePortion(item, valid ? parsed : 0)} />
             <Text className="text-ui-labelSm text-brand-mutedText">

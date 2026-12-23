@@ -28,6 +28,7 @@ import {
   type NutritionPlan,
 } from '../../../core/services/nutrition.service';
 import { PlanMonthPicker } from '../components/PlanCalendar';
+import { PlanPreviewScreen } from './PlanPreviewScreen';
 import {
   amount,
   daysBetween,
@@ -35,7 +36,6 @@ import {
   fromDate,
   fullDate,
   goals,
-  mealNames,
   message,
 } from '../plan-display';
 import { localDate } from '../hooks/useSchedule';
@@ -262,70 +262,14 @@ export function PlanSetupScreen({
 
   if (previewOpen && preview) {
     return (
-      <Screen edges={['top', 'bottom']}>
-        <View className="min-h-[60px] flex-row items-center gap-ui-sm border-b border-brand-border bg-brand-surface px-ui-md">
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Quay lại thiết lập kế hoạch"
-            disabled={applying}
-            onPress={() => setPreviewOpen(false)}
-            className="w-ui-minTouchTarget h-ui-minTouchTarget items-center justify-center"
-          >
-            <ChevronLeft size={19} color={colors.text} />
-          </Pressable>
-          <Text className="flex-1 text-ui-titleMd text-brand-text">
-            Xem trước kế hoạch
-          </Text>
-        </View>
-        <ScrollView contentContainerClassName="p-ui-md gap-ui-md">
-          <Text className="text-ui-headlineMd text-brand-text">
-            {title.trim()}
-          </Text>
-          <Text className="text-ui-bodyMd text-brand-text">
-            {preview.goal_summary}
-          </Text>
-          {preview?.days.map(day => (
-            <Card key={day.day} className="gap-ui-sm">
-              <Text className="text-ui-titleMd text-brand-text">
-                Ngày {day.day}
-                {day.date ? ` · ${fullDate(day.date)}` : ''}
-              </Text>
-              {day.meals.map((meal, i) => (
-                <View key={i} className="gap-ui-xs">
-                  <Text className="text-ui-labelSm text-brand-mutedText">
-                    {mealNames[meal.meal_type]} · {meal.scheduled_time ?? '—'} ·{' '}
-                    {amount(meal.kcal, 'kcal')}
-                  </Text>
-                  <Text className="text-ui-bodyMd text-brand-text">
-                    {meal.suggestion}
-                  </Text>
-                </View>
-              ))}
-              {day.workout ? (
-                <Text className="text-ui-bodySm text-brand-primary">
-                  {day.workout.activity ?? 'Buổi tập'} ·{' '}
-                  {amount(day.workout.duration_minutes, 'phút')}
-                </Text>
-              ) : (
-                <Text className="text-ui-labelSm text-brand-mutedText">
-                  Ngày hồi phục
-                </Text>
-              )}
-            </Card>
-          ))}
-          {plansError ? <Alert tone="error" message={plansError} /> : null}
-          {error ? <Alert tone="error" message={error} /> : null}
-        </ScrollView>
-        <View className="border-t border-brand-border bg-brand-surface p-ui-md gap-ui-sm">
-          <Text className="text-ui-labelSm text-brand-mutedText">
-            Kế hoạch mới chỉ được lưu sau khi bạn bấm áp dụng. Ngày của các kế
-            hoạch đang theo không được trùng nhau.
-          </Text>
-          <Button fullWidth loading={applying} onPress={apply}>
-            Áp dụng kế hoạch
-          </Button>
-        </View>
-      </Screen>
+      <PlanPreviewScreen
+        title={title.trim()}
+        preview={preview}
+        applying={applying}
+        error={plansError ?? error}
+        onBack={() => setPreviewOpen(false)}
+        onApply={apply}
+      />
     );
   }
 

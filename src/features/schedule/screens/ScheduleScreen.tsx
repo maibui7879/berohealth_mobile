@@ -484,20 +484,22 @@ export function ScheduleScreen({
                 </Text>
               ) : null}
             </Pressable>
-            <View
+            <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Tạo lại kế hoạch này. Chưa khả dụng vì backend chưa hỗ trợ thay thế an toàn."
-              accessibilityState={{ disabled: true }}
-              className="min-h-ui-buttonLargeHeight justify-center rounded-ui-md border border-brand-border bg-brand-background px-ui-md py-ui-sm opacity-50"
+              accessibilityLabel="Tạo kế hoạch mới"
+              onPress={() => {
+                setAdjustmentMenuOpen(false);
+                openSetup();
+              }}
+              className="min-h-ui-buttonLargeHeight justify-center rounded-ui-md border border-brand-border bg-brand-surface px-ui-md py-ui-sm"
             >
-              <Text className="text-ui-labelLg text-brand-mutedText">
-                Tạo lại kế hoạch này
+              <Text className="text-ui-labelLg text-brand-text">
+                Tạo kế hoạch mới
               </Text>
               <Text className="text-ui-bodySm text-brand-mutedText">
-                Chưa dùng được: backend cần lưu kế hoạch mới trước rồi mới thay
-                kế hoạch cũ an toàn.
+                Dựa trên hồ sơ và xếp vào khoảng ngày còn trống.
               </Text>
-            </View>
+            </Pressable>
           </View>
         )}
       </AppModal>
