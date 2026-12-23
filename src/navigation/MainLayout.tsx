@@ -46,6 +46,7 @@ export function MainLayout({
 }) {
   const [activeTab, setActiveTab] = useState<MainTab>('home');
   const [showScan, setShowScan] = useState(false);
+  const [showScanCamera, setShowScanCamera] = useState(false);
   const [scheduleSubscreen, setScheduleSubscreen] = useState(false);
   const [diarySubscreen, setDiarySubscreen] = useState(false);
   const [scheduleInitialDate, setScheduleInitialDate] = useState<
@@ -123,7 +124,7 @@ export function MainLayout({
   ) : showNotifications ? (
     <NotificationScreen state={notifications} />
   ) : showScan ? (
-    <ScanScreen />
+    <ScanScreen onCameraVisibilityChange={setShowScanCamera} />
   ) : activeTab === 'profile' ? (
     <ProfileScreen
       onLogout={onLogout}
@@ -224,6 +225,7 @@ export function MainLayout({
     setShowStatistics(false);
     setShowConversations(false);
     setShowScan(false);
+    setShowScanCamera(false);
     setScheduleSubscreen(false);
     setDiarySubscreen(false);
     if (tab !== 'plans') {
@@ -280,7 +282,15 @@ export function MainLayout({
           <StandardLayout
             title={showScan ? t('Quét món ăn') : title}
             actions={actions}
-            onBack={showScan ? () => setShowScan(false) : undefined}
+            headerVisible={!showScanCamera}
+            onBack={
+              showScan
+                ? () => {
+                    setShowScan(false);
+                    setShowScanCamera(false);
+                  }
+                : undefined
+            }
           >
             {content}
           </StandardLayout>

@@ -10,12 +10,14 @@ import {
   Card,
   ConfirmDialog,
   Screen,
+  YouTubePlayer,
   colors,
 } from '../../../components';
 import type {
   NutritionPlan,
   NutritionPlanWorkout,
 } from '../../../core/services/nutrition.service';
+import { getYouTubeVideoId } from '../../../core/utils/youtube';
 import { PlanBadge } from '../components/PlanDayCards';
 import { usePlanWorkout } from '../hooks/usePlanWorkout';
 import { amount, fullDate } from '../plan-display';
@@ -57,6 +59,8 @@ export function PlanWorkoutDetailScreen({
   const data = usePlanWorkout({ plan, date, workoutIndex, onChanged });
   const [reopenConfirmation, setReopenConfirmation] = useState(false);
   const [manualCheckIn, setManualCheckIn] = useState(false);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const hasYouTubeVideo = getYouTubeVideoId(workout.demo_video_url) !== null;
   const status = data.state?.status;
   const statusLabel = data.future
     ? 'Chưa đến ngày tập'
@@ -74,10 +78,11 @@ export function PlanWorkoutDetailScreen({
 
   const openVideo = async () => {
     if (!workout.demo_video_url) return;
+    setVideoError(null);
     try {
       await Linking.openURL(workout.demo_video_url);
     } catch {
-      // A missing video app or invalid URL should not affect workout check-in.
+      setVideoError('Không thể mở liên kết video. Vui lòng thử lại.');
     }
   };
 
@@ -186,13 +191,17 @@ export function PlanWorkoutDetailScreen({
           </Text>
           {workout.demo_video_url ? (
             <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Mở video hướng dẫn"
+              accessibilityRole="link"
+              accessibilityLabel={
+                hasYouTubeVideo
+                  ? 'Mở video hướng dẫn trên YouTube'
+                  : 'Mở video hướng dẫn'
+              }
               onPress={openVideo}
               className="min-h-ui-minTouchTarget flex-row items-center gap-ui-xs px-ui-xs"
             >
               <Text className="text-ui-labelSm text-brand-primary">
-                Mở video
+                {hasYouTubeVideo ? 'Mở trên YouTube' : 'Mở video'}
               </Text>
               <ExternalLink size={14} color={colors.primary} />
             </Pressable>
@@ -200,30 +209,46 @@ export function PlanWorkoutDetailScreen({
         </View>
         <Card className="gap-ui-sm">
           {workout.demo_video_url ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Phát video hướng dẫn buổi tập"
-              onPress={openVideo}
-              className="min-h-ui-buttonLargeHeight flex-row items-center gap-ui-sm rounded-ui-md bg-brand-primaryTint px-ui-md"
-            >
-              <View className="w-ui-minTouchTarget h-ui-minTouchTarget items-center justify-center rounded-ui-round bg-brand-primary">
-                <PlayCircle size={21} color={colors.onPrimary} />
-              </View>
-              <View className="flex-1 gap-ui-xs">
-                <Text className="text-ui-labelLg text-brand-primary">
-                  {workout.name || workout.activity || 'Video bài tập mẫu'}
-                </Text>
+            hasYouTubeVideo ? (
+              <>
+                <YouTubePlayer
+                  url={workout.demo_video_url}
+                  title={workout.name || workout.activity || 'Buổi tập'}
+                  onOpenExternal={openVideo}
+                />
                 <Text className="text-ui-labelSm text-brand-mutedText">
                   Video tham khảo · không tự ghi nhận hoàn thành
                 </Text>
-              </View>
-              <ExternalLink size={16} color={colors.primary} />
-            </Pressable>
+              </>
+            ) : (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Phát video hướng dẫn buổi tập"
+                onPress={openVideo}
+                className="min-h-ui-buttonLargeHeight flex-row items-center gap-ui-sm rounded-ui-md bg-brand-primaryTint px-ui-md"
+              >
+                <View className="w-ui-minTouchTarget h-ui-minTouchTarget items-center justify-center rounded-ui-round bg-brand-primary">
+                  <PlayCircle size={21} color={colors.onPrimary} />
+                </View>
+                <View className="flex-1 gap-ui-xs">
+                  <Text className="text-ui-labelLg text-brand-primary">
+                    {workout.name ||
+                      workout.activity ||
+                      'Video bài tập mẫu'}
+                  </Text>
+                  <Text className="text-ui-labelSm text-brand-mutedText">
+                    Video tham khảo · không tự ghi nhận hoàn thành
+                  </Text>
+                </View>
+                <ExternalLink size={16} color={colors.primary} />
+              </Pressable>
+            )
           ) : (
             <Text className="text-ui-bodySm text-brand-mutedText">
               Kế hoạch này chưa có video hướng dẫn cho bài tập.
             </Text>
           )}
+          {videoError ? <Alert tone="warning" message={videoError} /> : null}
           {workout.muscle_groups?.length ? (
             <Text className="text-ui-labelSm text-brand-mutedText">
               Nhóm vận động: {workout.muscle_groups.join(', ')}

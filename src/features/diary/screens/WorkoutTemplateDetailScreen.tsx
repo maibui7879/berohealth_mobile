@@ -4,8 +4,9 @@ import ExternalLink from 'lucide-react-native/icons/external-link';
 import Play from 'lucide-react-native/icons/play';
 import Plus from 'lucide-react-native/icons/plus';
 import VideoOff from 'lucide-react-native/icons/video-off';
-import { Screen } from '../../../components';
+import { Screen, YouTubePlayer } from '../../../components';
 import { workoutService } from '../../../core/services/workout.service';
+import { getYouTubeVideoId } from '../../../core/utils/youtube';
 import { DiaryHeader } from '../components';
 import {
   STITCH_COLORS,
@@ -24,6 +25,7 @@ export function WorkoutTemplateDetailScreen({
 }) {
   const [detail, setDetail] = useState<NormalizedExerciseTemplate>(template);
   const [videoError, setVideoError] = useState<string | null>(null);
+  const hasYouTubeVideo = getYouTubeVideoId(detail.demoVideoUrl) !== null;
 
   useEffect(() => {
     setDetail(template);
@@ -117,34 +119,67 @@ export function WorkoutTemplateDetailScreen({
           </Text>
 
           {detail.demoVideoUrl ? (
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={`Mở video kỹ thuật ${detail.nameVi}`}
-              onPress={() => {
-                handleOpenVideo();
-              }}
-              className="flex-row items-center justify-between gap-ui-sm rounded-ui-md border border-[#226B4D]/20 bg-[#EEF6F0] p-ui-md active:opacity-80"
-            >
-              <View className="min-w-0 flex-1 flex-row items-center gap-ui-sm">
-                <View className="h-10 w-10 shrink-0 items-center justify-center rounded-ui-round bg-[#226B4D]">
-                  <Play size={16} color={STITCH_COLORS.onPrimary} />
+            hasYouTubeVideo ? (
+              <>
+                <YouTubePlayer
+                  url={detail.demoVideoUrl}
+                  title={detail.nameVi}
+                  onOpenExternal={handleOpenVideo}
+                />
+                <Pressable
+                  accessibilityRole="link"
+                  accessibilityLabel={`Mở video kỹ thuật ${detail.nameVi} trên YouTube`}
+                  onPress={() => {
+                    handleOpenVideo();
+                  }}
+                  className="min-h-ui-minTouchTarget flex-row items-center justify-between gap-ui-sm rounded-ui-md border border-[#226B4D]/20 bg-[#EEF6F0] p-ui-md active:opacity-80"
+                >
+                  <View className="min-w-0 flex-1">
+                    <Text
+                      numberOfLines={1}
+                      className="text-ui-labelLg text-[#226B4D]"
+                    >
+                      Video kỹ thuật {detail.activityLabel.toLowerCase()}
+                    </Text>
+                    <Text className="text-ui-bodySm text-[#226B4D]">
+                      {detail.demoVideoDuration
+                        ? `${detail.demoVideoDuration} · Mở trên YouTube`
+                        : 'Mở trên YouTube'}
+                    </Text>
+                  </View>
+                  <ExternalLink size={16} color={STITCH_COLORS.primary} />
+                </Pressable>
+              </>
+            ) : (
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel={`Mở video kỹ thuật ${detail.nameVi}`}
+                onPress={() => {
+                  handleOpenVideo();
+                }}
+                className="flex-row items-center justify-between gap-ui-sm rounded-ui-md border border-[#226B4D]/20 bg-[#EEF6F0] p-ui-md active:opacity-80"
+              >
+                <View className="min-w-0 flex-1 flex-row items-center gap-ui-sm">
+                  <View className="h-10 w-10 shrink-0 items-center justify-center rounded-ui-round bg-[#226B4D]">
+                    <Play size={16} color={STITCH_COLORS.onPrimary} />
+                  </View>
+                  <View className="min-w-0 flex-1">
+                    <Text
+                      numberOfLines={1}
+                      className="text-ui-labelLg text-[#226B4D]"
+                    >
+                      Video kỹ thuật {detail.activityLabel.toLowerCase()}
+                    </Text>
+                    <Text className="text-ui-bodySm text-[#226B4D]">
+                      {detail.demoVideoDuration
+                        ? `${detail.demoVideoDuration} · Liên kết từ thư viện`
+                        : 'Liên kết từ thư viện'}
+                    </Text>
+                  </View>
                 </View>
-                <View className="min-w-0 flex-1">
-                  <Text
-                    numberOfLines={1}
-                    className="text-ui-labelLg text-[#226B4D]"
-                  >
-                    Video kỹ thuật {detail.activityLabel.toLowerCase()}
-                  </Text>
-                  <Text className="text-ui-bodySm text-[#226B4D]">
-                    {detail.demoVideoDuration
-                      ? `${detail.demoVideoDuration} · Liên kết từ thư viện`
-                      : 'Liên kết từ thư viện'}
-                  </Text>
-                </View>
-              </View>
-              <ExternalLink size={16} color={STITCH_COLORS.primary} />
-            </Pressable>
+                <ExternalLink size={16} color={STITCH_COLORS.primary} />
+              </Pressable>
+            )
           ) : (
             <View className="flex-row items-center gap-ui-sm rounded-ui-md border border-[#E3E7E3] bg-[#F8FAF8] px-ui-md py-ui-sm">
               <VideoOff size={16} color={STITCH_COLORS.mutedText} />
