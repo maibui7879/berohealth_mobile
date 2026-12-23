@@ -26,6 +26,7 @@ export interface ButtonProps
   startIcon?: ReactNode;
   loading?: boolean;
   fullWidth?: boolean;
+  labelNumberOfLines?: number;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -37,6 +38,7 @@ export function Button({
   loading = false,
   disabled = false,
   fullWidth = false,
+  labelNumberOfLines,
   style,
   className,
   ...pressableProps
@@ -99,7 +101,11 @@ export function Button({
           className="max-w-full flex-row items-center justify-center gap-ui-xs"
         >
           {startIcon}
-          <Text className={`shrink text-center text-ui-labelLg ${textClass}`}>
+          <Text
+            numberOfLines={labelNumberOfLines}
+            ellipsizeMode="tail"
+            className={`shrink text-center text-ui-labelLg ${textClass}`}
+          >
             {children}
           </Text>
         </View>

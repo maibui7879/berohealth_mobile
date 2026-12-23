@@ -9,9 +9,8 @@ import {
   View,
 } from 'react-native';
 import { BarChart3, CalendarDays, ChevronRight } from 'lucide-react-native';
+import History from 'lucide-react-native/icons/history';
 import Sparkles from 'lucide-react-native/icons/sparkles';
-import SlidersHorizontal from 'lucide-react-native/icons/sliders-horizontal';
-import Layers from 'lucide-react-native/icons/layers';
 import CalendarPlus from 'lucide-react-native/icons/calendar-plus';
 import {
   Alert,
@@ -32,6 +31,7 @@ import { PlanBadge, PlanDayCards } from '../components/PlanDayCards';
 import { PlanHistoryScreen } from './PlanHistoryScreen';
 import { PlanSetupScreen } from './PlanSetupScreen';
 import { PlanMealDetailScreen } from './PlanMealDetailScreen';
+import { PlanWorkoutDetailScreen } from './PlanWorkoutDetailScreen';
 import {
   amount,
   daysBetween,
@@ -54,7 +54,7 @@ export function ScheduleScreen({
   onEditProfile?: () => void;
 }) {
   const [viewedPlan, setViewedPlan] = useState<NutritionPlan | null>(null);
-  const schedule = useSchedule(viewedPlan);
+  const schedule = useSchedule(viewedPlan, initialDate);
   const {
     today,
     selectedDate,
@@ -73,9 +73,12 @@ export function ScheduleScreen({
     reload,
     retry,
   } = schedule;
-  const [page, setPage] = useState<'main' | 'history' | 'setup' | 'meal'>(initialPage);
+  const [page, setPage] = useState<
+    'main' | 'history' | 'setup' | 'meal' | 'workout'
+  >(initialPage);
   const [mealIndex, setMealIndex] = useState(0);
   const [summaryOpen, setSummaryOpen] = useState(false);
+  const [adjustmentMenuOpen, setAdjustmentMenuOpen] = useState(false);
   const [detail, setDetail] = useState<{
     workout?: NutritionPlanWorkout;
     index: number;
@@ -85,6 +88,13 @@ export function ScheduleScreen({
   useEffect(() => {
     if (initialDate) setSelectedDate(initialDate);
   }, [initialDate, setSelectedDate]);
+  const mealKcal = meals.map(meal => meal.kcal ?? meal.estimated_kcal);
+  const plannedKcal =
+    adherence?.planned.kcal ??
+    (mealKcal.length &&
+    mealKcal.every(value => typeof value === 'number' && Number.isFinite(value))
+      ? mealKcal.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+      : undefined);
   const adjustment = usePlanAdjustment({
     plan,
     date: selectedDate,
@@ -93,19 +103,33 @@ export function ScheduleScreen({
     mealStates,
     onApplied: reload,
   });
-  const mealKcal = meals.map(meal => meal.kcal ?? meal.estimated_kcal);
-  const plannedKcal =
-    adherence?.planned.kcal ??
-    (mealKcal.length &&
-    mealKcal.every(value => typeof value === 'number' && Number.isFinite(value))
-      ? mealKcal.reduce<number>((sum, value) => sum + (value ?? 0), 0)
-      : undefined);
+  const pendingMeals = meals.filter((_, index) => {
+    const state = mealStates.find(item => item.meal_index === index);
+    return state && state.status !== 'FINISHED' && state.status !== 'SKIPPED';
+  }).length;
+  const adjustmentUnavailableReason =
+    !plan || plan.status !== 'ACTIVE'
+      ? 'Chỉ dùng được với kế hoạch đang theo.'
+      : !selectedDay || outsidePlan
+      ? 'Ngày đang chọn không thuộc kế hoạch này.'
+      : selectedDate < today
+      ? 'Chỉ điều chỉnh từ hôm nay trở đi.'
+      : loadingPlan || progressLoading
+      ? 'Đang tải lịch và dữ liệu ghi nhận.'
+      : dayError || (!futureDay && mealStates.length !== meals.length)
+      ? 'Chưa tải đủ trạng thái các bữa. Hãy thử tải lại.'
+      : meals.length === 0
+      ? 'Ngày này không có bữa ăn để điều chỉnh.'
+      : !futureDay && pendingMeals === 0
+      ? 'Ngày này không còn bữa chưa kết thúc.'
+      : null;
 
   useEffect(() => {
     if (page === 'main' || page === 'meal') return;
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
       () => {
+        if (page === 'workout') setDetail(null);
         setPage('main');
         onSubscreenChange?.(false);
         return true;
@@ -114,7 +138,10 @@ export function ScheduleScreen({
     return () => subscription.remove();
   }, [page, onSubscreenChange]);
 
-  const navigate = (next: 'main' | 'history' | 'setup' | 'meal') => {
+  const navigate = (
+    next: 'main' | 'history' | 'setup' | 'meal' | 'workout',
+  ) => {
+    if (next === 'main') setDetail(null);
     setPage(next);
     onSubscreenChange?.(next !== 'main');
   };
@@ -133,11 +160,22 @@ export function ScheduleScreen({
         onChanged={retry}
       />
     );
+  if (page === 'workout' && plan && detail?.workout)
+    return (
+      <PlanWorkoutDetailScreen
+        key={`${plan.id}:${selectedDate}:${detail.index}`}
+        plan={plan}
+        date={selectedDate}
+        workout={detail.workout}
+        workoutIndex={detail.index}
+        onBack={() => navigate('main')}
+        onChanged={retry}
+      />
+    );
   if (page === 'history')
     return (
       <PlanHistoryScreen
         onBack={() => navigate('main')}
-        onCreate={openSetup}
         onSelect={item => {
           setViewedPlan(item);
           setSelectedDate(
@@ -153,7 +191,6 @@ export function ScheduleScreen({
     return (
       <PlanSetupScreen
         today={today}
-        hasActivePlan={!!schedule.activePlan}
         onBack={() => navigate('main')}
         onEditProfile={onEditProfile}
         onApplied={startDate => {
@@ -216,12 +253,31 @@ export function ScheduleScreen({
                   <Text className="text-ui-labelSm text-brand-mutedText">
                     {viewedPlan ? 'Kế hoạch đang xem' : 'Kế hoạch đang theo'}
                   </Text>
-                  <Text className="text-ui-titleMd text-brand-text">
-                    {plan.title || 'Kế hoạch của bạn'}
-                  </Text>
                 </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Lịch sử kế hoạch"
+                  onPress={loadHistory}
+                  className="w-ui-minTouchTarget h-ui-minTouchTarget -mt-ui-xs -mr-ui-xs items-center justify-center rounded-ui-round bg-brand-primaryTint"
+                >
+                  <History size={19} color={colors.primary} />
+                </Pressable>
+              </View>
+              <View className="flex-row items-center gap-ui-sm">
+                <Text
+                  numberOfLines={2}
+                  className="flex-1 text-ui-titleMd text-brand-text"
+                >
+                  {plan.title || 'Kế hoạch của bạn'}
+                </Text>
                 <PlanBadge
-                  label={plan.status ? planNames[plan.status] : 'Kế hoạch'}
+                  label={
+                    plan.status === 'ACTIVE' && today < plan.date_from
+                      ? 'Sắp tới'
+                      : plan.status
+                      ? planNames[plan.status]
+                      : 'Kế hoạch'
+                  }
                   positive={
                     plan.status === 'ACTIVE' || plan.status === 'COMPLETED'
                   }
@@ -238,30 +294,18 @@ export function ScheduleScreen({
               <View className="flex-row gap-ui-sm">
                 <Button
                   size="small"
-                  variant="outline"
-                  startIcon={<Layers size={13} color={colors.primary} />}
                   className="flex-1"
-                  onPress={() => {
-                    loadHistory();
-                  }}
+                  onPress={openSetup}
+                  labelNumberOfLines={1}
                 >
-                  Lịch sử kế hoạch
+                  Tạo kế hoạch mới
                 </Button>
                 <Button
                   size="small"
-                  startIcon={
-                    <SlidersHorizontal size={13} color={colors.onPrimary} />
-                  }
+                  variant="outline"
                   className="flex-1"
-                  disabled={
-                    loadingPlan ||
-                    progressLoading ||
-                    (!futureDay && mealStates.length !== meals.length) ||
-                    outsidePlan ||
-                    selectedDate < today ||
-                    plan.status !== 'ACTIVE'
-                  }
-                  onPress={adjustment.open}
+                  onPress={() => setAdjustmentMenuOpen(true)}
+                  labelNumberOfLines={1}
                 >
                   Điều chỉnh
                 </Button>
@@ -305,13 +349,10 @@ export function ScheduleScreen({
                   ? 'Kế hoạch hiện tại chưa có lịch cho ngày bạn chọn. Hãy chọn ngày trong khoảng thời gian của kế hoạch.'
                   : 'Mở danh sách kế hoạch để tạo kế hoạch ăn uống và tập luyện theo mục tiêu của bạn.'}
               </Text>
-              <Button
-                fullWidth
-                variant="outline"
-                onPress={() => {
-                  loadHistory();
-                }}
-              >
+              <Button fullWidth onPress={openSetup}>
+                Tạo kế hoạch mới
+              </Button>
+              <Button fullWidth variant="outline" onPress={loadHistory}>
                 Xem danh sách kế hoạch
               </Button>
             </Card>
@@ -376,12 +417,114 @@ export function ScheduleScreen({
                 setMealIndex(index);
                 navigate('meal');
               }}
-              onWorkoutPress={(workout, index) => setDetail({ workout, index })}
+              onWorkoutPress={(workout, index) => {
+                setDetail({ workout, index });
+                navigate('workout');
+              }}
             />
           </>
         )}
       </ScrollView>
 
+      <AppModal
+        visible={adjustmentMenuOpen || adjustment.visible}
+        title={
+          adjustment.visible ? 'Chỉnh các bữa còn lại' : 'Điều chỉnh kế hoạch'
+        }
+        onRequestClose={() => {
+          if (adjustment.visible) adjustment.close();
+          else setAdjustmentMenuOpen(false);
+        }}
+        dismissOnBackdrop={!adjustment.loading}
+        footer={
+          adjustment.visible ? (
+            <Button loading={adjustment.loading} onPress={adjustment.submit}>
+              {adjustment.preview
+                ? 'Áp dụng điều chỉnh'
+                : 'Xem trước điều chỉnh'}
+            </Button>
+          ) : undefined
+        }
+      >
+        {adjustment.visible ? (
+          <>
+            <Text className="text-ui-bodyMd text-brand-text">
+              Điều chỉnh các bữa chưa kết thúc từ ngày {fullDate(selectedDate)}.
+              Bạn sẽ xem thay đổi trước khi quyết định áp dụng.
+            </Text>
+            {adjustment.preview ? (
+              <Card className="gap-ui-sm">
+                <Text className="text-ui-titleMd text-brand-text">
+                  Bản điều chỉnh
+                </Text>
+                <Text className="text-ui-bodyMd text-brand-text">
+                  {adjustment.preview.summary.changed_meals.length} bữa được
+                  thay đổi
+                </Text>
+                <Text className="text-ui-bodyMd text-brand-text">
+                  Mục tiêu:{' '}
+                  {amount(adjustment.preview.summary.target_kcal, 'kcal/ngày')}
+                </Text>
+                {adjustment.preview.warnings.includes(
+                  'WORKOUT_NOT_REPLANNED',
+                ) ? (
+                  <Alert
+                    tone="info"
+                    message="Bản điều chỉnh này chỉ thay đổi phần ăn uống. Lịch tập được giữ nguyên."
+                  />
+                ) : null}
+              </Card>
+            ) : null}
+            {adjustment.error ? (
+              <Alert tone="error" message={adjustment.error} />
+            ) : null}
+          </>
+        ) : (
+          <View className="gap-ui-sm">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Chỉnh các bữa còn lại"
+              accessibilityState={{ disabled: !!adjustmentUnavailableReason }}
+              disabled={!!adjustmentUnavailableReason}
+              onPress={() => {
+                setAdjustmentMenuOpen(false);
+                adjustment.open();
+              }}
+              className={`min-h-ui-buttonLargeHeight justify-center rounded-ui-md border border-brand-border px-ui-md py-ui-sm ${
+                adjustmentUnavailableReason ? 'opacity-50' : 'bg-brand-surface'
+              }`}
+            >
+              <Text className="text-ui-labelLg text-brand-text">
+                Chỉnh các bữa còn lại
+              </Text>
+              <Text className="text-ui-bodySm text-brand-mutedText">
+                Dựa trên nhật ký và trạng thái bữa đã ghi nhận.
+              </Text>
+              {adjustmentUnavailableReason ? (
+                <Text className="text-ui-labelSm text-brand-mutedText">
+                  {adjustmentUnavailableReason}
+                </Text>
+              ) : null}
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tạo kế hoạch mới"
+              onPress={() => {
+                setAdjustmentMenuOpen(false);
+                openSetup();
+              }}
+              className="min-h-ui-buttonLargeHeight justify-center rounded-ui-md border border-brand-border bg-brand-surface px-ui-md py-ui-sm"
+            >
+              <Text className="text-ui-labelLg text-brand-text">
+                Tạo kế hoạch mới
+              </Text>
+              <Text className="text-ui-bodySm text-brand-mutedText">
+                Dựa trên hồ sơ và xếp vào khoảng ngày còn trống.
+              </Text>
+            </Pressable>
+          </View>
+        )}
+      </AppModal>
       <AppModal
         visible={summaryOpen}
         title={`Tổng kết ngày ${shortDate(selectedDate)}`}
@@ -405,61 +548,6 @@ export function ScheduleScreen({
             ? 'Chưa đến ngày ghi nhận kết quả. Đây là lịch dự kiến của bạn.'
             : 'Lượng thực tế được lấy từ nhật ký đã ghi nhận trong ngày.'}
         </Text>
-      </AppModal>
-      <AppModal
-        visible={!!detail}
-        title="Buổi tập"
-        onRequestClose={() => setDetail(null)}
-      >
-        <Text className="text-ui-titleMd text-brand-text">
-          {detail?.workout?.activity ?? 'Chưa có tên'}
-        </Text>
-        <Text className="text-ui-bodyMd text-brand-text">
-          Thời lượng: {amount(detail?.workout?.duration_minutes, 'phút')}
-        </Text>
-        <Text className="text-ui-bodyMd text-brand-text">
-          {detail?.workout?.note || 'Chưa có ghi chú cho buổi tập.'}
-        </Text>
-      </AppModal>
-      <AppModal
-        visible={adjustment.visible}
-        title="Điều chỉnh kế hoạch"
-        onRequestClose={adjustment.close}
-        dismissOnBackdrop={!adjustment.loading}
-        footer={
-          <Button loading={adjustment.loading} onPress={adjustment.submit}>
-            {adjustment.preview ? 'Áp dụng điều chỉnh' : 'Xem trước điều chỉnh'}
-          </Button>
-        }
-      >
-        <Text className="text-ui-bodyMd text-brand-text">
-          Điều chỉnh nhẹ các bữa chưa kết thúc từ ngày {fullDate(selectedDate)}.
-          Bạn sẽ xem thay đổi trước khi quyết định áp dụng.
-        </Text>
-        {adjustment.preview ? (
-          <Card className="gap-ui-sm">
-            <Text className="text-ui-titleMd text-brand-text">
-              Bản điều chỉnh
-            </Text>
-            <Text className="text-ui-bodyMd text-brand-text">
-              {adjustment.preview.summary.changed_meals.length} bữa được thay
-              đổi
-            </Text>
-            <Text className="text-ui-bodyMd text-brand-text">
-              Mục tiêu:{' '}
-              {amount(adjustment.preview.summary.target_kcal, 'kcal/ngày')}
-            </Text>
-            {adjustment.preview.warnings.includes('WORKOUT_NOT_REPLANNED') ? (
-              <Alert
-                tone="info"
-                message="Bản điều chỉnh này chỉ thay đổi phần ăn uống. Lịch tập của bạn được giữ nguyên."
-              />
-            ) : null}
-          </Card>
-        ) : null}
-        {adjustment.error ? (
-          <Alert tone="error" message={adjustment.error} />
-        ) : null}
       </AppModal>
     </Screen>
   );
