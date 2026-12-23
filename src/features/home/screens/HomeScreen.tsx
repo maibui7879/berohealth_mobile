@@ -7,7 +7,7 @@ import { nutritionService, type DailyDashboard, type DiaryMeal, type MacroTarget
 import { wellnessService, type WaterLog } from '../../../core/services/wellness.service';
 import { workoutService, type Workout } from '../../../core/services/workout.service';
 
-type HomeScreenProps = { onOpenDiary: () => void; onOpenSchedule: () => void; onOpenScan: () => void; onOpenWorkout: () => void; userName?: string | null };
+type HomeScreenProps = { onOpenDiary: () => void; onOpenSchedule: () => void; onOpenScan: () => void; onOpenWorkout: () => void; onOpenChat?: () => void; userName?: string | null };
 
 function dateKey(value = new Date()) { return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`; }
 function dateLabel(value: string) { const date = new Date(`${value}T00:00:00`); return `${date.getDate()}/${date.getMonth() + 1}`; }

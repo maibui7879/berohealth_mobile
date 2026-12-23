@@ -28,22 +28,29 @@ const english: Record<string, string> = {
   'Nhập lại mật khẩu': 'Re-enter your password',
   'Vui lòng nhập họ và tên.': 'Please enter your full name.',
   'Email không đúng định dạng.': 'Please enter a valid email.',
-  'Mật khẩu phải có ít nhất 6 ký tự.': 'Password must be at least 6 characters.',
+  'Mật khẩu phải có ít nhất 6 ký tự.':
+    'Password must be at least 6 characters.',
   'Mật khẩu xác nhận không khớp.': 'Passwords do not match.',
-  'Đăng ký thất bại. Vui lòng thử lại.': 'Registration failed. Please try again.',
+  'Đăng ký thất bại. Vui lòng thử lại.':
+    'Registration failed. Please try again.',
   'Hoặc đăng ký với': 'Or sign up with',
   'Xác thực OTP': 'Verify OTP',
-  'Mã xác nhận 6 số đã được gửi về email của bạn.': 'A 6-digit code was sent to your email.',
+  'Mã xác nhận 6 số đã được gửi về email của bạn.':
+    'A 6-digit code was sent to your email.',
   'Mã xác nhận OTP': 'OTP verification code',
   'Không nhận được mã OTP? Gửi lại': "Didn't receive the OTP? Resend",
   'Gửi lại mã OTP': 'Resend OTP',
-  'Không thể gửi mã OTP. Vui lòng thử lại.': 'Could not send OTP. Please try again.',
-  'Không thể đặt lại mật khẩu. Vui lòng thử lại.': 'Could not reset password. Please try again.',
+  'Không thể gửi mã OTP. Vui lòng thử lại.':
+    'Could not send OTP. Please try again.',
+  'Không thể đặt lại mật khẩu. Vui lòng thử lại.':
+    'Could not reset password. Please try again.',
   'Đổi mật khẩu': 'Change password',
   'Mật khẩu hiện tại': 'Current password',
   'Mật khẩu mới': 'New password',
-  'Mật khẩu mới phải có ít nhất 6 ký tự.': 'New password must be at least 6 characters.',
-  'Không thể đổi mật khẩu. Vui lòng thử lại.': 'Could not change password. Please try again.',
+  'Mật khẩu mới phải có ít nhất 6 ký tự.':
+    'New password must be at least 6 characters.',
+  'Không thể đổi mật khẩu. Vui lòng thử lại.':
+    'Could not change password. Please try again.',
   'Lỗi đăng ký': 'Registration error',
   'Bằng cách đăng ký, bạn đồng ý với các điều khoản sử dụng của BeroHealth.':
     'By registering, you agree to BeroHealth terms of use.',
@@ -72,6 +79,7 @@ const english: Record<string, string> = {
   'Trang chủ': 'Home',
   'Nhật ký': 'Diary',
   'Quét món ăn': 'Scan a meal',
+  'Quét món': 'Scan meal',
   'Thống kê': 'Statistics',
   'Hồ sơ': 'Profile',
   'Cài đặt': 'Settings',

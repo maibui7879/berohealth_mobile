@@ -63,6 +63,10 @@ export interface MealItem {
   package_size?: number | null;
   package_unit?: string | null;
   kcal_scope?: string | null;
+  plan_id?: string | null;
+  plan_date?: string | null;
+  plan_meal_index?: number | null;
+  plan_item_index?: number | null;
 }
 
 export interface DiaryMeal {

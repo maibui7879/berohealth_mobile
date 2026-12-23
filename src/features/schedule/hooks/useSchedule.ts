@@ -42,13 +42,23 @@ interface DayResult {
   workoutStates: PlanWorkoutStateResponse[];
 }
 
-export function useSchedule(
-  viewedPlan: NutritionPlan | null = null,
-  initialDate?: string,
-) {
-  const [selectedDate, setSelectedDate] = useState(
-    () => initialDate ?? localDate(),
+function fulfilledValues<T>(results: PromiseSettledResult<T>[]) {
+  return results.flatMap(result =>
+    result.status === 'fulfilled' ? [result.value] : [],
   );
+}
+
+function failedSection(
+  label: string,
+  results: PromiseSettledResult<unknown>[],
+) {
+  const failures = results.filter(item => item.status === 'rejected');
+  if (!failures.length) return [];
+  return [label];
+}
+
+export function useSchedule(viewedPlan: NutritionPlan | null = null) {
+  const [selectedDate, setSelectedDate] = useState(() => localDate());
   const [activePlan, setPlan] = useState<NutritionPlan | null>(null);
   const plan = viewedPlan ?? activePlan;
   const [loadingPlan, setLoadingPlan] = useState(true);
@@ -84,11 +94,13 @@ export function useSchedule(
   }, [planRevision]);
 
   const selectedDay = planDayFor(plan, selectedDate);
+  const futureDay = selectedDate > localDate();
   const outsidePlan =
     !!plan && (selectedDate < plan.date_from || selectedDate > plan.date_to);
 
   useEffect(() => {
-    if (!plan || !selectedDay) return;
+    // Future days only have a planned schedule, not actual progress yet.
+    if (!plan || !selectedDay || futureDay) return;
     const controller = new AbortController();
     const base: DayResult = {
       plan,
@@ -101,12 +113,14 @@ export function useSchedule(
     };
     setResult(base);
     Promise.all([
-      nutritionService.getPlanAdherence(
-        plan.id,
-        selectedDate,
-        controller.signal,
-      ),
-      Promise.all(
+      Promise.allSettled([
+        nutritionService.getPlanAdherence(
+          plan.id,
+          selectedDate,
+          controller.signal,
+        ),
+      ]),
+      Promise.allSettled(
         (selectedDay.meals ?? []).map((_, index) =>
           nutritionService.getPlanMealState(
             plan.id,
@@ -116,7 +130,7 @@ export function useSchedule(
           ),
         ),
       ),
-      Promise.all(
+      Promise.allSettled(
         planWorkouts(selectedDay).map((_, index) =>
           nutritionService.getPlanWorkoutState(
             plan.id,
@@ -127,14 +141,24 @@ export function useSchedule(
         ),
       ),
     ])
-      .then(([adherence, mealStates, workoutStates]) => {
+      .then(([adherenceResults, mealResults, workoutResults]) => {
+        const failed = [
+          ...failedSection('tổng kết ngày', adherenceResults),
+          ...failedSection('trạng thái bữa ăn', mealResults),
+          ...failedSection('trạng thái buổi tập', workoutResults),
+        ];
         if (!controller.signal.aborted)
           setResult({
             ...base,
             loading: false,
-            adherence,
-            mealStates,
-            workoutStates,
+            error: failed.length
+              ? `Chưa xem được ${failed.join(
+                  '; ',
+                )}. Bạn vẫn có thể xem lịch ăn uống và tập luyện dự kiến. Vui lòng thử lại sau.`
+              : null,
+            adherence: fulfilledValues(adherenceResults)[0] ?? null,
+            mealStates: fulfilledValues(mealResults),
+            workoutStates: fulfilledValues(workoutResults),
           });
       })
       .catch(() => {
@@ -142,15 +166,19 @@ export function useSchedule(
           setResult({
             ...base,
             loading: false,
-            error: 'Không thể tải tiến độ của ngày này. Vui lòng thử lại.',
+            error:
+              'Chưa xem được kết quả đã ghi nhận của ngày này. Vui lòng thử lại sau.',
           });
       });
     return () => controller.abort();
-  }, [plan, selectedDate, selectedDay, dayRevision]);
+  }, [plan, selectedDate, selectedDay, dayRevision, futureDay]);
 
   // Never expose the previous day's response while a new selection is rendering.
   const current =
-    result?.plan === plan && result?.date === selectedDate && selectedDay
+    !futureDay &&
+    result?.plan === plan &&
+    result?.date === selectedDate &&
+    selectedDay
       ? result
       : null;
   const dayError = current?.error ?? null;
@@ -167,8 +195,16 @@ export function useSchedule(
     activePlan,
     selectedDay,
     outsidePlan,
-    loading: loadingPlan || (!!selectedDay && (!current || current.loading)),
+    futureDay,
+    loading:
+      loadingPlan ||
+      (!futureDay && !!selectedDay && (!current || current.loading)),
     error: planError ?? dayError,
+    loadingPlan,
+    progressLoading:
+      !futureDay && !!selectedDay && (!current || current.loading),
+    planError,
+    dayError,
     adherence: current?.adherence ?? null,
     mealStates: current?.mealStates ?? [],
     workoutStates: current?.workoutStates ?? [],

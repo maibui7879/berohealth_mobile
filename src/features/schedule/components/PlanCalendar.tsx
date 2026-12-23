@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { Button, Card, colors } from '../../../components';
@@ -39,11 +39,10 @@ function DayCell({
         disabled ? 'opacity-35' : ''
       }`}
     >
-      {label ? (
-        <Text className="text-ui-labelSm text-brand-mutedText">{label}</Text>
-      ) : null}
       <View
-        className={`min-w-[32px] min-h-[36px] border rounded-ui-sm items-center justify-center px-ui-xs ${
+        className={`min-w-[32px] ${
+          label ? 'min-h-ui-minTouchTarget gap-ui-xs py-ui-xs' : 'min-h-[36px]'
+        } border rounded-ui-sm items-center justify-center px-ui-xs ${
           selected
             ? 'bg-brand-primary border-brand-primary'
             : date === today
@@ -51,6 +50,15 @@ function DayCell({
             : 'border-transparent'
         }`}
       >
+        {label ? (
+          <Text
+            className={`text-ui-labelSm ${
+              selected ? 'text-brand-onPrimary' : 'text-brand-mutedText'
+            }`}
+          >
+            {label}
+          </Text>
+        ) : null}
         <Text
           className={`text-ui-labelSm ${
             selected
@@ -138,6 +146,9 @@ export function PlanCalendar({
 }: CalendarProps) {
   const [weekDate, setWeekDate] = useState(selectedDate);
   const [open, setOpen] = useState(false);
+  useEffect(() => {
+    setWeekDate(selectedDate);
+  }, [selectedDate]);
   const month = fromDate(weekDate);
   const dates = useMemo(() => weekOf(weekDate), [weekDate]);
   const select = (date: string) => {
