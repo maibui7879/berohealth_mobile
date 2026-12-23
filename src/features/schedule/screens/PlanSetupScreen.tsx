@@ -23,7 +23,10 @@ import {
   aiService,
   type SuggestPlanResult,
 } from '../../../core/services/ai.service';
-import { nutritionService } from '../../../core/services/nutrition.service';
+import {
+  nutritionService,
+  type NutritionPlan,
+} from '../../../core/services/nutrition.service';
 import { PlanMonthPicker } from '../components/PlanCalendar';
 import {
   amount,
@@ -37,15 +40,54 @@ import {
 } from '../plan-display';
 import { localDate } from '../hooks/useSchedule';
 
+function planEndDate(
+  startDate: string,
+  period: 'week' | 'month' | 'custom',
+  customDays: string,
+) {
+  const start = fromDate(startDate);
+  const end = new Date(start);
+  if (period === 'month') {
+    const lastDay = new Date(
+      start.getFullYear(),
+      start.getMonth() + 2,
+      0,
+    ).getDate();
+    end.setMonth(start.getMonth() + 1, Math.min(start.getDate(), lastDay));
+    end.setDate(end.getDate() - 1);
+  } else {
+    const duration =
+      period === 'week' ? 7 : Math.max(1, Number(customDays) || 1);
+    end.setDate(end.getDate() + duration - 1);
+  }
+  return localDate(end);
+}
+
+function nextAvailableStartDate(
+  earliestDate: string,
+  plans: NutritionPlan[],
+  getEndDate: (startDate: string) => string,
+) {
+  let candidate = earliestDate;
+  while (true) {
+    const endDate = getEndDate(candidate);
+    const conflict = plans
+      .filter(plan => plan.date_from <= endDate && plan.date_to >= candidate)
+      .sort((first, second) => second.date_to.localeCompare(first.date_to))[0];
+    if (!conflict) return candidate;
+    const next = fromDate(conflict.date_to);
+    next.setDate(next.getDate() + 1);
+    candidate = localDate(next);
+  }
+}
+
 export function PlanSetupScreen({
   today,
-  hasActivePlan,
   onBack,
   onApplied,
   onEditProfile,
 }: {
   today: string;
-  hasActivePlan: boolean;
   onBack: () => void;
   onApplied: (startDate: string) => void;
   onEditProfile?: () => void;
@@ -56,6 +98,10 @@ export function PlanSetupScreen({
   const [title, setTitle] = useState('');
   const [titleError, setTitleError] = useState<string | undefined>();
   const [startDate, setStartDate] = useState(today);
+  const [startDateChanged, setStartDateChanged] = useState(false);
+  const [activePlans, setActivePlans] = useState<NutritionPlan[]>([]);
+  const [plansLoading, setPlansLoading] = useState(true);
+  const [plansError, setPlansError] = useState<string | null>(null);
   const [period, setPeriod] = useState<'week' | 'month' | 'custom'>('week');
   const [customDays, setCustomDays] = useState('7');
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -65,6 +111,23 @@ export function PlanSetupScreen({
   const [generating, setGenerating] = useState(false);
   const [applying, setApplying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    nutritionService
+      .listPlans({ status: 'ACTIVE', is_template: false }, controller.signal)
+      .then(plans => {
+        if (!controller.signal.aborted)
+          setActivePlans(plans.filter(plan => plan.status === 'ACTIVE'));
+      })
+      .catch(() => {
+        if (!controller.signal.aborted)
+          setPlansError('Không tải được các ngày đã có kế hoạch. Hãy thử lại.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPlansLoading(false);
+      });
+    return () => controller.abort();
+  }, []);
   useEffect(() => {
     const subscription = BackHandler.addEventListener(
       'hardwareBackPress',
@@ -77,27 +140,34 @@ export function PlanSetupScreen({
     );
     return () => subscription.remove();
   }, [previewOpen, generating, applying]);
-  const start = fromDate(startDate);
-  const end = new Date(start);
-  if (period === 'month') {
-    const lastDay = new Date(
-      start.getFullYear(),
-      start.getMonth() + 2,
-      0,
-    ).getDate();
-    end.setMonth(start.getMonth() + 1, Math.min(start.getDate(), lastDay));
-    end.setDate(end.getDate() - 1);
-  } else
-    end.setDate(
-      end.getDate() + (period === 'week' ? 7 : Number(customDays) || 1) - 1,
+  const endDate = planEndDate(startDate, period, customDays);
+  useEffect(() => {
+    if (plansLoading || plansError || startDateChanged) return;
+    setStartDate(
+      nextAvailableStartDate(today, activePlans, candidate =>
+        planEndDate(candidate, period, customDays),
+      ),
     );
-  const endDate = localDate(end);
+  }, [
+    activePlans,
+    customDays,
+    period,
+    plansError,
+    plansLoading,
+    startDateChanged,
+    today,
+  ]);
   const allergies = user?.allergies
     ?.map(item => (typeof item === 'string' ? item : item.allergen_name))
     .join(', ');
 
   const generate = async () => {
     if (generating) return;
+    if (plansLoading) return;
+    if (plansError) {
+      setError(plansError);
+      return;
+    }
     if (!title.trim()) {
       setTitleError('Nhập tên kế hoạch trước khi tạo bản xem trước.');
       return;
@@ -109,6 +179,17 @@ export function PlanSetupScreen({
       (!Number.isInteger(count) || count < 1 || count > 31)
     ) {
       setError('Thời lượng tùy chỉnh từ 1 đến 31 ngày.');
+      return;
+    }
+    const requestedEndDate = planEndDate(startDate, period, customDays);
+    if (
+      activePlans.some(
+        item => item.date_from <= requestedEndDate && item.date_to >= startDate,
+      )
+    ) {
+      setError(
+        'Khoảng ngày này trùng với kế hoạch đang theo. Hãy chọn ngày trống.',
+      );
       return;
     }
     setGenerating(true);
@@ -137,13 +218,28 @@ export function PlanSetupScreen({
   };
   const apply = async () => {
     if (!preview?.days.length || applying) return;
+    const newStartDate =
+      preview.start_date ?? preview.days[0]?.date ?? startDate;
+    const newEndDate =
+      preview.end_date ?? preview.days[preview.days.length - 1]?.date;
+    if (
+      activePlans.some(
+        item =>
+          item.date_from <= (newEndDate ?? newStartDate) &&
+          item.date_to >= newStartDate,
+      )
+    ) {
+      setError(
+        'Khoảng ngày kế hoạch bị trùng. Hãy đóng bản xem trước và chọn ngày trống.',
+      );
+      return;
+    }
     setApplying(true);
     setError(null);
     try {
       const saved = await nutritionService.createPlan({
-        date_from: preview.start_date ?? preview.days[0]?.date ?? startDate,
-        date_to:
-          preview.end_date ?? preview.days[preview.days.length - 1]?.date,
+        date_from: newStartDate,
+        date_to: newEndDate,
         title: title.trim(),
         goal_summary: preview.goal_summary,
         goal_snapshot: {
@@ -217,13 +313,13 @@ export function PlanSetupScreen({
               )}
             </Card>
           ))}
+          {plansError ? <Alert tone="error" message={plansError} /> : null}
           {error ? <Alert tone="error" message={error} /> : null}
         </ScrollView>
         <View className="border-t border-brand-border bg-brand-surface p-ui-md gap-ui-sm">
           <Text className="text-ui-labelSm text-brand-mutedText">
-            {hasActivePlan
-              ? 'Áp dụng kế hoạch mới sẽ thay thế kế hoạch đang theo.'
-              : 'Kế hoạch chỉ được lưu sau khi bạn bấm áp dụng.'}
+            Kế hoạch mới chỉ được lưu sau khi bạn bấm áp dụng. Ngày của các kế
+            hoạch đang theo không được trùng nhau.
           </Text>
           <Button fullWidth loading={applying} onPress={apply}>
             Áp dụng kế hoạch
@@ -302,6 +398,7 @@ export function PlanSetupScreen({
                 minDate={today}
                 onSelectDate={date => {
                   setStartDate(date);
+                  setStartDateChanged(true);
                   setCalendarOpen(false);
                 }}
               />
@@ -438,6 +535,7 @@ export function PlanSetupScreen({
               </View>
             ) : null}
           </Card>
+          {plansError ? <Alert tone="error" message={plansError} /> : null}
           {error ? <Alert tone="error" message={error} /> : null}
         </ScrollView>
         <View className="border-t border-brand-border bg-brand-surface p-ui-md gap-ui-xs">
@@ -446,7 +544,8 @@ export function PlanSetupScreen({
           </Text>
           <Button
             fullWidth
-            loading={generating}
+            loading={generating || plansLoading}
+            disabled={!!plansError}
             onPress={generate}
             startIcon={<Sparkles size={14} color={colors.onPrimary} />}
           >

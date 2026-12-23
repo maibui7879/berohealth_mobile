@@ -24,11 +24,9 @@ import {
 
 export function PlanHistoryScreen({
   onBack,
-  onCreate,
   onSelect,
 }: {
   onBack: () => void;
-  onCreate: () => void;
   onSelect: (plan: NutritionPlan) => void;
 }) {
   const [plans, setPlans] = useState<NutritionPlan[]>([]);
@@ -81,9 +79,6 @@ export function PlanHistoryScreen({
         </Text>
       </View>
       <ScrollView contentContainerClassName="p-ui-md gap-ui-sm pb-ui-lg">
-        <Button fullWidth onPress={onCreate}>
-          + Tạo kế hoạch mới
-        </Button>
         <View className="flex-row items-center justify-between mt-ui-sm">
           <Text className="text-ui-titleMd text-brand-text">
             Các kế hoạch của bạn

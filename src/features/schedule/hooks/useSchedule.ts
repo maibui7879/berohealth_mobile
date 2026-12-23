@@ -32,6 +32,15 @@ export function planDayFor(plan: NutritionPlan | null, date: string) {
   return plan.items?.find(day => day.day === index + 1) ?? plan.items?.[index];
 }
 
+export function defaultPlanDate(
+  plan: Pick<NutritionPlan, 'date_from' | 'date_to'>,
+  today: string,
+) {
+  if (today < plan.date_from) return plan.date_from;
+  if (today > plan.date_to) return plan.date_to;
+  return today;
+}
+
 interface DayResult {
   plan: NutritionPlan;
   date: string;
@@ -57,8 +66,14 @@ function failedSection(
   return [label];
 }
 
-export function useSchedule(viewedPlan: NutritionPlan | null = null) {
-  const [selectedDate, setSelectedDate] = useState(() => localDate());
+export function useSchedule(
+  viewedPlan: NutritionPlan | null = null,
+  requestedDate?: string,
+) {
+  const today = localDate();
+  const [selectedDate, setSelectedDate] = useState(
+    () => requestedDate ?? today,
+  );
   const [activePlan, setPlan] = useState<NutritionPlan | null>(null);
   const plan = viewedPlan ?? activePlan;
   const [loadingPlan, setLoadingPlan] = useState(true);
@@ -92,6 +107,13 @@ export function useSchedule(viewedPlan: NutritionPlan | null = null) {
       });
     return () => controller.abort();
   }, [planRevision]);
+
+  useEffect(() => {
+    if (!activePlan || viewedPlan || requestedDate) return;
+    setSelectedDate(current =>
+      current === today ? defaultPlanDate(activePlan, today) : current,
+    );
+  }, [activePlan, requestedDate, today, viewedPlan]);
 
   const selectedDay = planDayFor(plan, selectedDate);
   const futureDay = selectedDate > localDate();
@@ -188,7 +210,7 @@ export function useSchedule(viewedPlan: NutritionPlan | null = null) {
   }, [planError, plan, reload]);
 
   return {
-    today: localDate(),
+    today,
     selectedDate,
     setSelectedDate,
     plan,
