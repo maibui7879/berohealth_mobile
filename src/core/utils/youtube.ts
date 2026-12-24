@@ -1,5 +1,10 @@
 const YOUTUBE_ID_PATTERN = /^[A-Za-z0-9_-]{11}$/;
 
+// YouTube yêu cầu Referer định danh client khi nhúng player. Với app mobile,
+// giá trị hợp lệ là `https://<applicationId>` (xem android/app/build.gradle).
+// Nếu đổi applicationId thì cập nhật hằng số này theo.
+export const YOUTUBE_APP_ORIGIN = 'https://com.berohealthmobile20';
+
 const YOUTUBE_HOSTS = new Set([
   'youtube.com',
   'www.youtube.com',
@@ -46,11 +51,16 @@ export function getYouTubeVideoId(input?: string | null): string | null {
   return null;
 }
 
-export function buildYouTubeEmbedHtml(videoId: string): string {
+export function buildYouTubeEmbedHtml(
+  videoId: string,
+  origin: string = YOUTUBE_APP_ORIGIN,
+): string {
   if (!YOUTUBE_ID_PATTERN.test(videoId)) {
     throw new Error('Invalid YouTube video id');
   }
-  const embedUrl = `https://www.youtube.com/embed/${videoId}?playsinline=1&rel=0`;
+  const embedUrl =
+    `https://www.youtube.com/embed/${videoId}` +
+    `?playsinline=1&rel=0&enablejsapi=1&origin=${encodeURIComponent(origin)}`;
   return `<!DOCTYPE html>
 <html>
   <head>
@@ -64,12 +74,30 @@ export function buildYouTubeEmbedHtml(videoId: string): string {
   </head>
   <body>
     <iframe
+      id="ytplayer"
       src="${embedUrl}"
       title="YouTube video player"
       allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
       referrerpolicy="strict-origin-when-cross-origin"
       allowfullscreen
     ></iframe>
+    <script>
+      window.addEventListener('message', function (event) {
+        if (event.origin !== 'https://www.youtube.com') return;
+        var data;
+        try {
+          data = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+        } catch (error) {
+          return;
+        }
+        if (!data || typeof data !== 'object') return;
+        if (data.event === 'onError' && window.ReactNativeWebView) {
+          window.ReactNativeWebView.postMessage(
+            JSON.stringify({ type: 'youtube-error', code: data.info })
+          );
+        }
+      });
+    </script>
   </body>
 </html>`;
 }

@@ -4,6 +4,7 @@ import { WebView } from 'react-native-webview';
 import {
   buildYouTubeEmbedHtml,
   getYouTubeVideoId,
+  YOUTUBE_APP_ORIGIN,
 } from '../core/utils/youtube';
 
 export interface YouTubePlayerProps {
@@ -56,7 +57,7 @@ export function YouTubePlayer({
       style={styles.frame}
     >
       <WebView
-        source={{ html, baseUrl: 'https://www.youtube.com' }}
+        source={{ html, baseUrl: YOUTUBE_APP_ORIGIN }}
         style={styles.webview}
         originWhitelist={['*']}
         javaScriptEnabled
@@ -68,6 +69,16 @@ export function YouTubePlayer({
         scrollEnabled={false}
         onError={() => setFailed(true)}
         onHttpError={() => setFailed(true)}
+        onMessage={event => {
+          try {
+            const message = JSON.parse(event.nativeEvent.data) as {
+              type?: string;
+            };
+            if (message.type === 'youtube-error') setFailed(true);
+          } catch {
+            // Bỏ qua message không phải từ player YouTube.
+          }
+        }}
         accessibilityLabel={
           title ? `Video hướng dẫn: ${title}` : 'Video hướng dẫn'
         }

@@ -43,6 +43,11 @@ describe('youtube utils', () => {
     const html = buildYouTubeEmbedHtml('dQw4w9WgXcQ');
     expect(html).toContain('https://www.youtube.com/embed/dQw4w9WgXcQ');
     expect(html).toContain('playsinline=1');
+    expect(html).toContain('enablejsapi=1');
+    expect(html).toContain(
+      `origin=${encodeURIComponent('https://com.berohealthmobile20')}`,
+    );
+    expect(html).toContain('ReactNativeWebView.postMessage');
     expect(() => buildYouTubeEmbedHtml('bad"id')).toThrow();
   });
 });
