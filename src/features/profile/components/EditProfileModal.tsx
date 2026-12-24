@@ -1,5 +1,6 @@
 import { AppModal, Button, TextField } from '../../../components';
 import { Pressable, Text, View } from 'react-native';
+import { ChevronRight } from 'lucide-react-native';
 import type { LocalProfile } from '../services/local-profile.service';
 
 type Translate = (source: string) => string;
@@ -17,22 +18,22 @@ export function EditProfileModal({
   visible,
   section,
   draft,
-  allergyDraft,
+  allergies,
   onClose,
   onSave,
   onChange,
-  onAllergiesChange,
+  onEditAllergies,
   profileLabel,
   t,
 }: {
   visible: boolean;
   section: ProfileEditSection;
   draft: LocalProfile;
-  allergyDraft: string;
+  allergies: string[];
   onClose: () => void;
   onSave: () => void;
   onChange: <K extends keyof LocalProfile>(key: K, value: LocalProfile[K]) => void;
-  onAllergiesChange: (value: string) => void;
+  onEditAllergies: () => void;
   profileLabel: (value: string | undefined, t: Translate) => string;
   t: Translate;
 }) {
@@ -81,7 +82,33 @@ export function EditProfileModal({
         {choiceGroup('Mức độ vận động', 'activity_level')}
       </> : null}
       {section === 'health' ? <>
-        <TextField label={t('Dị ứng')} helperText={t('Nhập nhiều mục, cách nhau bằng dấu phẩy')} value={allergyDraft} onChangeText={onAllergiesChange} placeholder={t('Ví dụ: đậu phộng, sữa')} />
+        <View className="gap-2">
+          <Text className="text-sm font-medium text-[#24312B]">{t('Dị ứng')}</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('Chọn dị ứng')}
+            onPress={onEditAllergies}
+            className="min-h-12 flex-row items-center justify-between rounded-xl border border-[#E4E6E2] bg-white px-4"
+          >
+            <Text className="flex-1 text-sm text-[#667085]">
+              {allergies.length ? t('Chỉnh sửa dị ứng đã chọn') : t('Chọn dị ứng')}
+            </Text>
+            <View className="rotate-90">
+              <ChevronRight color="#667085" size={18} />
+            </View>
+          </Pressable>
+          {allergies.length ? (
+            <View className="flex-row flex-wrap gap-2">
+              {allergies.map(allergy => (
+                <View key={allergy.toLocaleLowerCase()} className="rounded-full bg-[#F1F3F0] px-3 py-1.5">
+                  <Text className="text-xs font-medium text-[#24312B]">{allergy}</Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <Text className="text-xs text-[#667085]">{t('Chưa chọn dị ứng')}</Text>
+          )}
+        </View>
         <TextField label={t('Nhóm máu')} value={draft.blood_type ?? ''} onChangeText={value => onChange('blood_type', value)} placeholder="A+, O+, ..." />
         <TextField label={t('Nghề nghiệp')} placeholder={t('Ví dụ: Nhân viên văn phòng')} value={draft.occupation ?? ''} onChangeText={value => onChange('occupation', value)} />
         <TextField label={t('Thói quen vận động')} placeholder={t('Ví dụ: Đi bộ 30 phút mỗi ngày')} value={draft.activity_habits ?? ''} onChangeText={value => onChange('activity_habits', value)} multiline className="min-h-[88px]" />

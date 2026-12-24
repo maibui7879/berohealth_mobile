@@ -40,6 +40,7 @@ import { API_BASE_URL } from '../../../core/config';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import type { LocalProfile } from '../services/local-profile.service';
 import { EditProfileModal, type ProfileEditSection } from '../components/EditProfileModal';
+import { AllergySelectionModal } from '../components/AllergySelectionModal';
 import { FoodPreferenceModal } from '../components/FoodPreferenceModal';
 import { ProfileInfoGrid } from '../components/ProfileInfoGrid';
 import { MetricInfoModal } from '../components/MetricInfoModal';
@@ -182,7 +183,8 @@ export function ProfileScreen({
   const [draft, setDraft] = useState<LocalProfile>(() =>
     localProfileFrom(authUser),
   );
-  const [allergyDraft, setAllergyDraft] = useState('');
+  const [allergyDraft, setAllergyDraft] = useState<string[]>([]);
+  const [allergyPickerOpen, setAllergyPickerOpen] = useState(false);
   const profile = user?.profile;
   const avatarUrl = resolveAvatarUrl(profile?.avatar_url);
 
@@ -241,7 +243,7 @@ export function ProfileScreen({
         setAllergyDraft(
           (fetched.allergies ?? [])
             .map(item => (typeof item === 'string' ? item : item.allergen_name))
-            .join(', '),
+            .filter(Boolean),
         );
         return undefined;
       })
@@ -340,6 +342,7 @@ export function ProfileScreen({
 
   const startEditing = (section: ProfileEditSection) => {
     setDraft({ ...localProfile });
+    if (section === 'health') setAllergyDraft(allergies);
     setEditSection(section);
   };
 
@@ -388,7 +391,6 @@ export function ProfileScreen({
     }
     try {
       const normalizedAllergies = allergyDraft
-        .split(',')
         .map(item => item.trim())
         .filter(Boolean);
       await Promise.all([
@@ -684,9 +686,9 @@ export function ProfileScreen({
       </ScrollView>
 
       <EditProfileModal
-        allergyDraft={allergyDraft}
+        allergies={allergyDraft}
         draft={draft}
-        onAllergiesChange={setAllergyDraft}
+        onEditAllergies={() => setAllergyPickerOpen(true)}
         onChange={updateDraft}
         onClose={() => setEditSection(null)}
         onSave={saveLocalProfile}
@@ -694,6 +696,17 @@ export function ProfileScreen({
         section={editSection ?? 'personal'}
         t={t}
         visible={editSection !== null}
+      />
+
+      <AllergySelectionModal
+        allergies={allergyDraft}
+        onApply={selected => {
+          setAllergyDraft(selected);
+          setAllergyPickerOpen(false);
+        }}
+        onClose={() => setAllergyPickerOpen(false)}
+        t={t}
+        visible={allergyPickerOpen}
       />
 
       <FoodPreferenceModal

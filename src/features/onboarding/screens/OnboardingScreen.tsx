@@ -35,6 +35,7 @@ import {
 import { nutritionService, type FoodCatalogItem } from '../../../core/services';
 import { useTranslation } from '../../../core/i18n/I18nProvider';
 import { OnboardingLayout } from '../../../layouts';
+import { AllergySelectionModal } from '../../profile/components/AllergySelectionModal';
 import { FoodPreferenceModal } from '../../profile/components/FoodPreferenceModal';
 
 const MODULES: Array<{
@@ -572,6 +573,12 @@ export function OnboardingScreen({
   const [foodSearching, setFoodSearching] = useState(false);
   const [foodSearchError, setFoodSearchError] = useState<string | null>(null);
   const [foodPickerOpen, setFoodPickerOpen] = useState(false);
+  const [allergies, setAllergies] = useState<string[]>(() =>
+    (initialUser.allergies ?? []).map(item =>
+      typeof item === 'string' ? item : item.allergen_name,
+    ),
+  );
+  const [allergyPickerOpen, setAllergyPickerOpen] = useState(false);
 
   const missing = missingFields(context.onboarding);
   const supportedFields = new Set([
@@ -855,14 +862,17 @@ export function OnboardingScreen({
 
   const savePersonalization = () =>
     withSaving(async () => {
-      await usersService.updateFoodPreferences(
-        foodPreferences.map(item => ({
-          ...(item.food_id
-            ? { food_id: item.food_id }
-            : { food_name_vi: item.food_name_vi }),
-          preference: item.preference,
-        })),
-      );
+      await Promise.all([
+        usersService.updateFoodPreferences(
+          foodPreferences.map(item => ({
+            ...(item.food_id
+              ? { food_id: item.food_id }
+              : { food_name_vi: item.food_name_vi }),
+            preference: item.preference,
+          })),
+        ),
+        usersService.updateAllergies(allergies),
+      ]);
       setStage('complete');
     });
 
@@ -1202,6 +1212,29 @@ export function OnboardingScreen({
                   </View>
                 ) : null}
               </Card>
+              <Card style={styles.foodPreferenceCard}>
+                <Text style={styles.cardTitle}>{t('Dị ứng')}</Text>
+                <Text style={styles.paragraph}>
+                  {t('Chọn thực phẩm gây dị ứng để hồ sơ của bạn được cá nhân hóa phù hợp hơn.')}
+                </Text>
+                <Button
+                  fullWidth
+                  onPress={() => setAllergyPickerOpen(true)}
+                  variant="secondary"
+                >
+                  {allergies.length ? t('Chỉnh sửa dị ứng đã chọn') : t('Chọn dị ứng')}
+                </Button>
+                {allergies.length ? (
+                  <View style={styles.selectedFoodSummary}>
+                    <Text style={styles.optionDescription}>
+                      {allergies.length} {t('dị ứng đã chọn')}
+                    </Text>
+                    <Text style={styles.selectedFoodNames} numberOfLines={2}>
+                      {allergies.join(', ')}
+                    </Text>
+                  </View>
+                ) : null}
+              </Card>
               <View style={styles.hiddenFoodEditor}>
               <Card style={styles.fieldCard}>
                 <Text style={styles.cardTitle}>{t('Món ăn của bạn')}</Text>
@@ -1409,6 +1442,16 @@ export function OnboardingScreen({
           searching={foodSearching}
           t={t}
           visible={foodPickerOpen}
+        />
+        <AllergySelectionModal
+          allergies={allergies}
+          onApply={selected => {
+            setAllergies(selected);
+            setAllergyPickerOpen(false);
+          }}
+          onClose={() => setAllergyPickerOpen(false)}
+          t={t}
+          visible={allergyPickerOpen}
         />
         <Modal
           visible={selectedMetric !== null}
