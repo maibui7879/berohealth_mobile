@@ -17,10 +17,12 @@ import {
   AppModal,
   Button,
   Card,
+  ConfirmDialog,
   Screen,
   colors,
 } from '../../../components';
 import {
+  nutritionService,
   type NutritionPlan,
   type NutritionPlanWorkout,
 } from '../../../core/services/nutrition.service';
@@ -87,6 +89,9 @@ export function ScheduleScreen({
   const [mealIndex, setMealIndex] = useState(initialMealIndex);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const [adjustmentMenuOpen, setAdjustmentMenuOpen] = useState(false);
+  const [abandonConfirmOpen, setAbandonConfirmOpen] = useState(false);
+  const [abandonLoading, setAbandonLoading] = useState(false);
+  const [abandonError, setAbandonError] = useState<string | null>(null);
   const [detail, setDetail] = useState<{
     workout?: NutritionPlanWorkout;
     index: number;
@@ -179,6 +184,25 @@ export function ScheduleScreen({
   };
   const openSetup = () => navigate('setup');
   const loadHistory = () => navigate('history');
+  const abandonPlan = async () => {
+    if (!plan || abandonLoading) return;
+    setAbandonLoading(true);
+    setAbandonError(null);
+    try {
+      const response = await nutritionService.updatePlan(plan.id, {
+        status: 'ABANDONED',
+      });
+      if (viewedPlan) setViewedPlan(response.plan);
+      setAbandonConfirmOpen(false);
+      setAdjustmentMenuOpen(false);
+      reload();
+    } catch {
+      setAbandonError('Chưa dừng được kế hoạch. Bạn thử lại sau nhé.');
+      setAbandonConfirmOpen(false);
+    } finally {
+      setAbandonLoading(false);
+    }
+  };
 
   if (page === 'meal' && plan && meals[mealIndex])
     return (
@@ -324,14 +348,26 @@ export function ScheduleScreen({
                 </Text>
               </View>
               <View className="flex-row gap-ui-sm">
-                <Button
-                  size="small"
-                  className="flex-1"
-                  onPress={openSetup}
-                  labelNumberOfLines={1}
-                >
-                  Tạo kế hoạch mới
-                </Button>
+                {viewedPlan?.status === 'ACTIVE' ? (
+                  <Button
+                    size="small"
+                    variant="outline"
+                    className="flex-1"
+                    onPress={() => setAbandonConfirmOpen(true)}
+                    labelNumberOfLines={1}
+                  >
+                    Dừng kế hoạch
+                  </Button>
+                ) : (
+                  <Button
+                    size="small"
+                    className="flex-1"
+                    onPress={openSetup}
+                    labelNumberOfLines={1}
+                  >
+                    Tạo kế hoạch mới
+                  </Button>
+                )}
                 <Button
                   size="small"
                   variant="outline"
@@ -513,6 +549,7 @@ export function ScheduleScreen({
           </>
         ) : (
           <View className="gap-ui-sm">
+            {abandonError ? <Alert tone="error" message={abandonError} /> : null}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Chỉnh các bữa còn lại"
@@ -538,25 +575,37 @@ export function ScheduleScreen({
                 </Text>
               ) : null}
             </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Tạo kế hoạch mới"
-              onPress={() => {
-                setAdjustmentMenuOpen(false);
-                openSetup();
-              }}
-              className="min-h-ui-buttonLargeHeight justify-center rounded-ui-md border border-brand-border bg-brand-surface px-ui-md py-ui-sm"
-            >
-              <Text className="text-ui-labelLg text-brand-text">
-                Tạo kế hoạch mới
-              </Text>
-              <Text className="text-ui-bodySm text-brand-mutedText">
-                Dựa trên hồ sơ và xếp vào khoảng ngày còn trống.
-              </Text>
-            </Pressable>
+            {plan?.status === 'ACTIVE' ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Dừng kế hoạch"
+                onPress={() => setAbandonConfirmOpen(true)}
+                className="min-h-ui-buttonLargeHeight justify-center rounded-ui-md border border-brand-border bg-brand-surface px-ui-md py-ui-sm"
+              >
+                <Text className="text-ui-labelLg text-brand-text">
+                  Dừng kế hoạch
+                </Text>
+                <Text className="text-ui-bodySm text-brand-mutedText">
+                  Kế hoạch sẽ chuyển sang trạng thái đã bỏ.
+                </Text>
+              </Pressable>
+            ) : null}
           </View>
         )}
       </AppModal>
+      <ConfirmDialog
+        visible={abandonConfirmOpen}
+        title="Dừng kế hoạch này?"
+        description="Kế hoạch sẽ được đánh dấu là đã bỏ. Bạn vẫn có thể xem lại kế hoạch trong Lịch sử kế hoạch."
+        confirmLabel="Dừng kế hoạch"
+        confirmVariant="danger"
+        loading={abandonLoading}
+        dismissOnBackdrop={!abandonLoading}
+        onCancel={() => {
+          if (!abandonLoading) setAbandonConfirmOpen(false);
+        }}
+        onConfirm={abandonPlan}
+      />
       <AppModal
         visible={summaryOpen}
         title={`Tổng kết ngày ${shortDate(selectedDate)}`}
