@@ -57,7 +57,7 @@ export function ForgotPasswordScreen({
             onChangeText={setEmail}
           />
           {error ? <Alert message={error} style={styles.error} tone="error" /> : null}
-          <Button fullWidth loading={loading} onPress={submit} size="large">
+          <Button fullWidth loading={loading} onPress={submit} size="large" style={styles.submitButton}>
             {t('Tiếp tục')}
           </Button>
         </ScrollView>
@@ -74,5 +74,6 @@ const styles = StyleSheet.create({
   title: { marginTop: spacing.sm, color: colors.primary, fontSize: 28, fontWeight: '700' },
   description: { marginTop: spacing.md, color: colors.mutedText, fontSize: 15 },
   field: { marginTop: spacing.xl },
+  submitButton: { marginTop: spacing.lg },
   error: { marginTop: spacing.md, marginBottom: spacing.md },
 });

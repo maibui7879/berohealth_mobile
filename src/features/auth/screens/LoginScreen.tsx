@@ -86,10 +86,13 @@ export function LoginScreen({
           showsVerticalScrollIndicator={false}
         >
           <View>
-            <View ref={logoFrameRef} onLayout={reportLogoLayout} style={styles.logoFrame}>
-              <Animated.View style={{ opacity: hideLogoDuringMorph ? 0 : 1 }}>
-                <BrandLogo size={52} style={styles.brandMark} />
-              </Animated.View>
+            <View style={styles.brandHeader}>
+              <View ref={logoFrameRef} onLayout={reportLogoLayout} style={styles.logoFrame}>
+                <Animated.View style={{ opacity: hideLogoDuringMorph ? 0 : 1 }}>
+                  <BrandLogo size={52} style={styles.brandMark} />
+                </Animated.View>
+              </View>
+              <Text style={styles.brandName}>BeroHealth</Text>
             </View>
             <Text style={styles.title}>{t('Đăng nhập')}</Text>
 
@@ -241,11 +244,21 @@ const styles = StyleSheet.create({
   brandMark: {
     marginBottom: 0,
   },
+  brandHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginBottom: spacing.md,
+  },
   logoFrame: {
     width: 52,
     height: 52,
     alignSelf: 'flex-start',
-    marginBottom: spacing.md,
+  },
+  brandName: {
+    color: colors.text,
+    fontSize: 18,
+    fontWeight: '700',
   },
   form: {
     gap: spacing.md,
