@@ -43,10 +43,23 @@ export interface WaterLog {
   id?: string;
   log_date?: string;
   volume_ml: number;
-  beverage_type?: 'WATER' | 'SOUP' | 'MILK' | 'TEA' | 'COFFEE' | 'ALCOHOL';
+  beverage_type?: WaterBeverageType;
   logged_at?: string;
   created_at?: string;
   effective_ml?: number;
+}
+
+export type WaterBeverageType =
+  | 'WATER'
+  | 'SOUP'
+  | 'MILK'
+  | 'TEA'
+  | 'COFFEE'
+  | 'ALCOHOL';
+
+export interface CreateWaterLogResponse {
+  entry: WaterLog & { effective_ml: number };
+  coefficient_is_estimate: boolean;
 }
 
 export interface DailyWellnessStat {
@@ -105,7 +118,7 @@ export const wellnessService = {
   getWater: (date?: string) =>
     api.get<WaterLog[]>(`/wellness/water${date ? `?date=${encodeURIComponent(date)}` : ''}`),
   logWater: (dto: { volume_ml: number; beverage_type?: WaterLog['beverage_type']; date?: string }) =>
-    api.post<WaterLog>('/wellness/water', dto),
+    api.post<CreateWaterLogResponse>('/wellness/water', dto),
   deleteWater: (id: string) => api.delete<{ message: string }>(`/wellness/water/${encodeURIComponent(id)}`),
   getConsent: () => api.get<ConsentStatus>('/wellness/consent'),
   getLegal: () => api.get<LegalDocuments>('/legal', false),
