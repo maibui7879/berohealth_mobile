@@ -96,6 +96,25 @@ const english: Record<string, string> = {
   'Mục tiêu': 'Goal',
   'Chế độ ăn': 'Diet',
   'Dị ứng': 'Allergies',
+  'Chọn dị ứng': 'Select allergies',
+  'Chỉnh sửa dị ứng đã chọn': 'Edit selected allergies',
+  'Chưa chọn dị ứng': 'No allergies selected',
+  'Chọn thực phẩm gây dị ứng hoặc tìm và thêm tên tùy chỉnh.':
+    'Select an allergenic food or search and add a custom name.',
+  'Tìm dị ứng trong danh sách': 'Search for allergies',
+  'Ví dụ: đậu phộng, sữa, tôm': 'E.g. peanuts, milk, shrimp',
+  'Đã chọn': 'Selected',
+  'Xóa dị ứng': 'Remove allergy',
+  'Đang tìm thực phẩm...': 'Searching foods...',
+  'Không thể tải danh sách thực phẩm. Vui lòng thử lại.':
+    'Could not load the food list. Please try again.',
+  'Không tìm thấy? Thêm tên dị ứng tùy chỉnh.':
+    'Not found? Add a custom allergy name.',
+  'Lưu lựa chọn': 'Save selection',
+  Thêm: 'Add',
+  'Chọn thực phẩm gây dị ứng để hồ sơ của bạn được cá nhân hóa phù hợp hơn.':
+    'Select allergenic foods to personalize your profile.',
+  'dị ứng đã chọn': 'allergies selected',
   'Không có': 'None',
   'Chưa cập nhật': 'Not set',
   'Lưu thay đổi': 'Save changes',

@@ -21,6 +21,7 @@ jest.mock('../../../core/services', () => ({
   usersService: {
     updateProfile: jest.fn(),
     updateFoodPreferences: jest.fn(),
+    updateAllergies: jest.fn(),
   },
   wellnessService: { acceptConsent: jest.fn() },
 }));
@@ -81,6 +82,8 @@ const pressButton = async (
 beforeEach(() => {
   jest.clearAllMocks();
   jest.mocked(usersService.updateProfile).mockResolvedValue({ profile: {} });
+  jest.mocked(usersService.updateAllergies).mockResolvedValue({ profile: {} });
+  jest.mocked(usersService.updateFoodPreferences).mockResolvedValue([]);
   jest
     .mocked(wellnessService.acceptConsent)
     .mockResolvedValue(makeContext().consent);
@@ -109,7 +112,10 @@ test('uses backend missing fields to decide what profile data to request', async
     .mockResolvedValue(completeContext);
 
   const onComplete = jest.fn();
-  const initialUser: CurrentUser = { profile: {} };
+  const initialUser: CurrentUser = {
+    profile: {},
+    allergies: [{ allergen_name: 'Đậu phộng' }],
+  };
   let renderer: ReactTestRenderer.ReactTestRenderer;
   await ReactTestRenderer.act(() => {
     renderer = ReactTestRenderer.create(
@@ -143,6 +149,7 @@ test('uses backend missing fields to decide what profile data to request', async
   });
   await pressButton(renderer!, 'Tiếp tục');
   await pressButton(renderer!, 'Lưu cá nhân hóa');
+  expect(usersService.updateAllergies).toHaveBeenCalledWith(['Đậu phộng']);
   expect(
     renderer!.root.findByProps({
       accessibilityLabel: 'Nhu cầu năng lượng (TDEE): 2200',
